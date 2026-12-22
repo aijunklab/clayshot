@@ -117,6 +117,10 @@
   .res header { display: flex; align-items: baseline; gap: 1.4cqw; margin-bottom: 1.2cqw; }
   .res h3 { margin: 0; font-size: 2.4cqw; letter-spacing: -.02em; }
   .res header span { font-size: 1.15cqw; color: #77736b; }
+  .res .team { margin-left: auto; display: flex; gap: .5cqw; align-items: center; font-size: 1.05cqw; color: #77736b; }
+  .res .team b { font-family: var(--num); font-size: 1.3cqw; color: var(--ink2); }
+  .res .team i { font-style: normal; padding: .3cqw .8cqw; border-radius: 2cqw; background: #efece4; color: var(--ink2); font-weight: 700; }
+  .res .team i.me { background: var(--ink2); color: #fff; }
   .rhd, .rrw { display: grid; grid-template-columns: 3.5cqw 11cqw 1fr 9cqw 7cqw 9cqw; align-items: center; column-gap: 1.4cqw; }
   .rhd { font-size: .95cqw; color: #8a857a; padding-bottom: .5cqw; border-bottom: .12cqw solid #1a1a1a; }
   .rrw { padding: .9cqw 0; border-bottom: .08cqw solid #e2ded5; }
@@ -218,6 +222,9 @@
   .panel .seg { display: inline-flex; gap: .3cqw; padding: .25cqw; background: #f3f1ec; border-radius: .6cqw; margin: 0 .8cqw .8cqw 0; }
   .panel .seg button { padding: .4cqw 1cqw; border-radius: .45cqw; font-weight: 600; }
   .panel .seg [aria-pressed="true"] { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .panel .coachin { display: grid; gap: .5cqw; }
+  .panel .coachin input { width: 100%; font: inherit; padding: .45cqw .7cqw; border: 1px solid #cfcfcf; border-radius: .4cqw; }
+  .panel .coachin .pbtn { justify-self: start; }
   .panel .kids { display: flex; flex-wrap: wrap; gap: .4cqw; margin: .4cqw 0 1.4cqw; }
   .panel .kids button { padding: .35cqw .8cqw; border-radius: 2cqw; background: #f3f1ec; font-weight: 600; font-size: 1cqw; }
   .panel .kids [aria-pressed="true"] { background: var(--ink2); color: #fff; }
@@ -249,7 +256,7 @@
   .rmeta span { font-size: .95cqw; padding: .2cqw .7cqw; border-radius: 1cqw; background: #f3f1ec; color: #4a463f; }
   /* 10줄(+머리줄)씩 세로로 채우고 옆 단으로 */
   .rtable { display: grid; grid-template-rows: repeat(11, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 1cqw; align-content: start; }
-  .rrow { display: grid; grid-template-columns: 3cqw 1fr 3.8cqw 2cqw; align-items: center; border-bottom: 1px solid #eeebe4; }
+  .rrow { display: grid; grid-template-columns: 3cqw 1fr 3.4cqw 3.8cqw 2cqw; align-items: center; border-bottom: 1px solid #eeebe4; }
   .rrow.th { background: #f7f5f0; border-radius: .4cqw .4cqw 0 0; font-size: .95cqw; color: var(--sub2); font-weight: 600; }
   .rrow.th span { padding: .4cqw .5cqw; }
   .rrow input, .rrow select { width: 100% !important; border: 0 !important; border-radius: 0 !important; background: transparent; font: inherit; font-size: 1.1cqw; padding: .5cqw .5cqw !important; }
@@ -320,7 +327,7 @@
   <section class="result" aria-label="조 결과">
     <button class="back" type="button" id="resHome">← 처음으로</button>
     <div class="res">
-      <header><h3 id="resTitle"></h3><span id="resNote"></span></header>
+      <header><h3 id="resTitle"></h3><span id="resNote"></span><div class="team" id="resTeam" hidden></div></header>
       <div class="rhd" id="resHead"></div>
       <div id="resRows"></div>
     </div>

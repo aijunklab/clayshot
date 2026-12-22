@@ -59,3 +59,10 @@ test('평가: 라운드 수 1~4, 라운드당 클레이 5/10/15/25', () => {
   const b = sanitizeSettings({ evalRounds: 9, evalClays: 7 })
   assert.deepEqual([b.evalRounds, b.evalClays], [1, 10])
 })
+
+test('코치 항목: 기본 3개, 고친 글은 다듬어 최대 3개, 빈 칸은 뺌', () => {
+  assert.equal(DEFAULT_SETTINGS.coachItems.length, 3)
+  assert.deepEqual(sanitizeSettings({ coachItems: [' 발을 어깨너비로 ', '', 'x'.repeat(40), '넷', '다섯'] }).coachItems, ['발을 어깨너비로', 'x'.repeat(24), '넷'])
+  assert.deepEqual(sanitizeSettings({ coachItems: 'nope' }).coachItems, DEFAULT_SETTINGS.coachItems)
+  assert.deepEqual(sanitizeSettings({ coachItems: [] }).coachItems, [])
+})

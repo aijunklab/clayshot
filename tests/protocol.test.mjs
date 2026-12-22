@@ -60,3 +60,19 @@ test('stage: 단계 통과·멈춤 알림', () => {
   assert.equal(sanitizeMessage({ t: 'stage', n: 11, ok: true }), null)
   assert.equal(sanitizeMessage({ t: 'stage', n: 3, ok: 'y' }), null)
 })
+
+test('coach·cv: 코치 화면과 체크 결과', () => {
+  const c = { t: 'coach', name: '김서준', items: ['견착하고 멈췄나요', '따라갔나요'] }
+  assert.deepEqual(sanitizeMessage(c), c)
+  assert.equal(sanitizeMessage({ ...c, items: ['a', 'b', 'c', 'd'] }), null)
+  assert.deepEqual(sanitizeMessage({ t: 'cv', v: [true, false, true] }), { t: 'cv', v: [true, false, true] })
+  assert.equal(sanitizeMessage({ t: 'cv', v: [1] }), null)
+})
+
+test('result의 빗나간 방향과 me의 코치 의견은 있어도 없어도 된다', () => {
+  assert.deepEqual(sanitizeMessage({ t: 'result', seq: 1, hit: false, smoke: false, miss: 'behind' }), { t: 'result', seq: 1, hit: false, smoke: false, miss: 'behind' })
+  assert.deepEqual(sanitizeMessage({ t: 'result', seq: 1, hit: true, smoke: false }), { t: 'result', seq: 1, hit: true, smoke: false })
+  assert.equal(sanitizeMessage({ t: 'result', seq: 1, hit: false, smoke: false, miss: '<b>' }), null)
+  const me = { t: 'me', head: 'a', big: '1%', sub: 's', days: [], bests: [], coach: '코치 의견: 따라가기 2번 다시' }
+  assert.deepEqual(sanitizeMessage(me), me)
+})

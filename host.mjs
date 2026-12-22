@@ -12,6 +12,7 @@ import { modeLabel, stageParams, stagePass, stageBonus, createStageRun, evalDire
 import { createSession } from './src/session.mjs'
 import { openPanel, closePanel } from './src/host-panels.mjs'
 import { growthOf, prevDayRate } from './src/growth.mjs'
+import { MISS_SHORT } from './src/phone-view.mjs'
 
 const $ = (id) => document.getElementById(id)
 const stage = $('stage'), hero = $('hero')
@@ -122,6 +123,7 @@ const aimFilter = createAimFilter()
 let lastRaw = { yaw: 0, pitch: 0 }, aimOwner = null, snapNext = true
 const zeroFits = new Map(), bestGroup = new Map()
 let zeroQueue = [], zeroing = null, game = null, pulling = false, lastResult = new Map()
+const squadAvg = new Map()   // 이번 수업 스테이지 조 대항: 조 → 평균 점수(인원이 달라 평균)
 
 const send = (sid, msg) => { const p = session?.peerOf(sid); if (p) link.send(p, msg) }
 const padOf = (sid) => session.pads().find((p) => p.sid === sid)?.pad ?? null
@@ -152,6 +154,7 @@ function onMessage(id, raw) {
   }
   const sid = session.studentOf(id)?.id
   if (!sid) return
+  if (m.t === 'cv') { if (game?.coach?.by === sid) game.coach.v = settings.coachItems.map((_, i) => m.v[i] ?? true); return }
   if (m.t === 'unpick') {
     // 이번 조 사격에 들어간 학생은 기록이 섞이니 교사만 뺄 수 있다
     if (game?.per.has(sid)) return send(sid, { t: 'state', phase: 'wait' })
@@ -178,7 +181,7 @@ function onMessage(id, raw) {
     else if (game && sid === game.active && range.flying()) {
       game.shotsThisClay++
       const r = range.fire()
-      if (r && !r.hit) game.lastMiss = r.missM
+      if (r && !r.hit) { game.lastMiss = r.missM; game.lastSide = r.miss }
     }
   } else if (m.t === 'ready' && game && sid === game.active && !zeroing && !game.busy && session.statusOf(sid) === 'ready' && settings.mode !== 'zero') callFor(sid)
 }
@@ -268,7 +271,7 @@ function enterLobby() {
   const list = studentsOf(roster, pick.grade, pick.cls)
   session = createSession({ students: list })
   clsLabel = `${pick.grade}학년 ${pick.cls}반`
-  zeroFits.clear(); bestGroup.clear(); zeroQueue = []; zeroing = null; game = null; lastResult = new Map()
+  zeroFits.clear(); bestGroup.clear(); zeroQueue = []; zeroing = null; game = null; lastResult = new Map(); squadAvg.clear()
   const code = String(Math.floor(100000 + Math.random() * 900000))
   const phoneUrl = new URL(`phone.html${local ? '?local' : ''}#${code}`, location.href).href
   const qr = qrcode(0, 'M'); qr.addData(phoneUrl); qr.make()
@@ -384,11 +387,12 @@ function nextTurn() {
 
 function beginTurn(sid) {
   const p = game.per.get(sid)
-  game.active = sid; game.turnOpen = true; game.shotsThisClay = 0; game.voidClay = false; game.lastMiss = null
+  game.active = sid; game.turnOpen = true; game.shotsThisClay = 0; game.voidClay = false; game.lastMiss = null; game.lastSide = null
   aimOwner = sid; aimFilter.reset(); snapNext = true
   range.setOptions(settings.mode === 'eval' ? EVAL_LEVEL : settings.mode === 'stage' ? stageParams(p.run.state().stage) : practiceOpts())
   // 영점을 다시 맞춰야 하는 학생 폰은 그대로 둔다(대기로 바꾸면 영점을 못 맞춘다)
   for (const o of game.order) if (o !== sid && ['ready', 'done'].includes(session.statusOf(o))) send(o, { t: 'state', phase: 'wait' })
+  if (game.coach?.of !== sid) { commitCoach(); assignCoach(sid) }
   $('pillTurn').textContent = `${padOf(sid)}번 사대 차례`
   renderCard()
   if (settings.mode === 'zero') { range.setShowAim(false); return startZero(sid) }
@@ -396,6 +400,26 @@ function beginTurn(sid) {
   callout(`${padOf(sid)}번 ${nameOf(sid)}`, '', 1500)
   send(sid, { t: 'state', phase: 'aim' })
 }
+
+// 다음 차례 학생이 지금 쏘는 친구를 체크한다(영점사격 모드, 혼자 남았을 때, 항목이 없을 때는 없음)
+function assignCoach(sid) {
+  const items = settings.coachItems
+  if (!items.length || settings.mode === 'zero') return
+  const { order } = game, i = order.indexOf(sid)
+  const by = [...order.slice(i + 1), ...order.slice(0, i)].find((o) => session.statusOf(o) === 'ready')
+  if (!by) return
+  game.coach = { by, of: sid, v: items.map(() => true) }
+  send(by, { t: 'coach', name: nameOf(sid), items: [...items] })
+}
+function commitCoach() {
+  const c = game?.coach
+  if (!c) return
+  const p = game.per.get(c.of)
+  p.cv ??= settings.coachItems.map(() => ({ n: 0, g: 0 }))
+  c.v.forEach((ok, i) => { if (p.cv[i]) { p.cv[i].n++; if (ok) p.cv[i].g++ } })
+  game.coach = null
+}
+const posePct = (p) => { const n = (p.cv ?? []).reduce((a, x) => a + x.n, 0); return n ? Math.round((100 * p.cv.reduce((a, x) => a + x.g, 0)) / n) : null }
 
 function callFor(sid) {
   if (range.flying() || pulling) return
@@ -448,9 +472,13 @@ range.onResolve((r) => {
       // 스테이지는 얻은 점수를 같이(통과 보너스는 띠에서 따로)
       const gain = settings.mode === 'stage' ? p.run.state().score - scoreBefore - (lvBanner?.up || lvBanner?.all ? stageBonus(lvBanner.n) : 0) : 0
       callout(`${r.smoke ? '스모크볼' : '명중'}${gain ? ` +${gain}` : ''}`, 'hit', 1300)
-    } else if (settings.mode === 'practice' && Number.isFinite(game.lastMiss) && game.lastMiss < 0.6) callout(`아깝다, ${Math.round(game.lastMiss * 100)}cm`, '', 1300)
-    else callout('실중', '', 1300)
-    send(sid, { t: 'result', seq: (p.clays + p.rounds) % 10000, hit: r.hit, smoke: r.smoke })
+    } else {
+      const side = MISS_SHORT[r.miss ?? game.lastSide]
+      const near = settings.mode === 'practice' && Number.isFinite(game.lastMiss) && game.lastMiss < 0.6 ? `아깝다 ${Math.round(game.lastMiss * 100)}cm` : '실중'
+      callout(side ? `${near}, ${side}` : near, '', 1500)
+    }
+    const miss = r.hit ? undefined : r.miss ?? game.lastSide ?? undefined
+    send(sid, { t: 'result', seq: (p.clays + p.rounds) % 10000, hit: r.hit, smoke: r.smoke, ...(miss ? { miss } : {}) })
   }
   const showLv = lvBanner
   lvBanner = null
@@ -474,6 +502,7 @@ function finishZeroRound(sid, ok) {
 }
 
 function finishSquad(early = false) {
+  commitCoach()
   if (!early && settings.mode === 'eval' && game.round < settings.evalRounds) return roundBreak()
   const at = Date.now(), list = studentsOf(roster, pick.grade, pick.cls), mode = settings.mode
   const rows = game.order.map((sid) => {
@@ -493,7 +522,7 @@ function finishSquad(early = false) {
     level: mode === 'practice' ? settings.level : mode,
     clays: mode === 'zero' ? 0 : p.clays, hits: p.hits, first: p.first,
     score: mode === 'stage' ? st.score : p.hits, group: mode === 'zero' ? g : null,
-    rh: mode === 'eval' ? p.rh.map((x) => x ?? 0) : null,
+    rh: mode === 'eval' ? p.rh.map((x) => x ?? 0) : null, pose: posePct(p),
   })))
   const saved = store('records', records)
   for (const r of rows) sendMe(r, mode)
@@ -506,6 +535,7 @@ function finishSquad(early = false) {
 
 // 평가 라운드 하나가 끝남: 이번 라운드 결과만 보여 주고, 교사가 다음 라운드를 연다
 function roundBreak() {
+  commitCoach()
   const list = studentsOf(roster, pick.grade, pick.cls), ri = game.round - 1, n = settings.evalClays
   const rows = game.order.map((sid) => {
     const p = game.per.get(sid), res = p.res.slice(ri * n, ri * n + n), hits = p.rh[ri] ?? 0
@@ -536,7 +566,10 @@ function sendMe(r, mode) {
     : p.clays ? `${p.clays}개 중 ${p.hits}개 명중, 첫 발 ${p.first}개.${d}` : '이번에는 쏘지 않았어요.'
   const md = (x) => x.replace('.', '월 ') + '일'
   const bests = [g.best && { k: '최고 명중률', v: `${g.best.r}%`, d: md(g.best.d) }, g.stage && { k: '스테이지 최고', v: `${g.stage.s}점`, d: md(g.stage.d) }, g.evalLast && { k: '평가', v: `${g.evalLast.hits} / ${g.evalLast.clays}`, d: md(g.evalLast.d) }].filter(Boolean)
-  send(r.sid, { t: 'me', head: `${r.s.name}, 오늘 ${modeLabel(settings)}`.slice(0, 30), big, sub, days: g.days.map(({ d, r: rr, l }) => ({ d, r: rr, l })), bests })
+  const cv = p.cv ?? [], pose = posePct(p)
+  const weak = cv.map((x, i) => ({ i, bad: x.n - x.g })).filter((x) => x.bad > 0).sort((a, b) => b.bad - a.bad)[0]
+  const coach = pose === null ? undefined : `코치 체크 ${pose}% 잘함${weak ? `. 더 연습: ${settings.coachItems[weak.i]}` : ''}`.slice(0, 60)
+  send(r.sid, { t: 'me', ...(coach ? { coach } : {}), head: `${r.s.name}, 오늘 ${modeLabel(settings)}`.slice(0, 30), big, sub, days: g.days.map(({ d, r: rr, l }) => ({ d, r: rr, l })), bests })
 }
 
 // ---------- 조 결과 ----------
@@ -572,6 +605,15 @@ function showResult(rows, mode, saved, round = 0) {
     row.append(el('span', 'rno', String(r.pad)), nm, strip, pct, first, d)
     return row
   }))
+  // 스테이지 조 대항: 이 조 평균과 지금까지 쏜 조 순위
+  const team = $('resTeam'), shotRows = rows.filter((r) => r.shot)
+  team.hidden = !(mode === 'stage' && !round && shotRows.length)
+  if (!team.hidden) {
+    const cur = session.current()
+    squadAvg.set(cur, Math.round(shotRows.reduce((a, r) => a + r.st.score, 0) / shotRows.length))
+    const ranked = [...squadAvg].sort((a, b) => b[1] - a[1])
+    team.replaceChildren('조 평균', el('b', '', `${squadAvg.get(cur)}점`), ...(ranked.length > 1 ? ranked.map(([q, v], i) => el('i', q === cur ? 'me' : '', `${i + 1}위 ${q}조 ${v}`)) : []))
+  }
   const many = session.squads().length > 1
   // 한 조뿐인 반은 '같은 조 한 번 더'나 '처음으로'만
   $('resNext').hidden = !many && !round

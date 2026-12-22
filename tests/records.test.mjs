@@ -10,7 +10,7 @@ test('CSV는 BOM과 머리말, 평가는 따로', () => {
   assert.ok(ev.startsWith('\uFEFF날짜,학년,반,번호,이름,조,모드,난이도,클레이,명중,1발째명중,점수,탄착군cm'))
   assert.equal(ev.trim().split('\n').length, 2)
   assert.match(ev, /,평가,/)
-  assert.match(other, /^2026-12-22 10:05,2,3,1,김서준,A,연습,보통,10,7,5,7,$/m)
+  assert.match(other, /^2026-12-22 10:05,2,3,1,김서준,A,연습,보통,10,7,5,7,,$/m)
 })
 
 test('이름의 쉼표와 따옴표를 이스케이프', () => assert.match(toCsv([r({ name: '김"서,준' })], 'other'), /"김""서,준"/))
@@ -41,4 +41,13 @@ test('평가 CSV는 라운드별 명중을 칸으로', () => {
   assert.equal(sanitizeRecords([r({ rh: [1, 2, 3, 4, 5] })]).length, 0)
   assert.equal(sanitizeRecords([r()])[0].rh, null)
   assert.doesNotMatch(toCsv([r()], 'other').split('\n')[0], /라운드/)
+})
+
+test('자세·절차 %(코치 체크)는 있어도 없어도 되고 CSV에 칸이 있다', () => {
+  assert.equal(sanitizeRecords([r({ pose: 80 })])[0].pose, 80)
+  assert.equal(sanitizeRecords([r()])[0].pose, null)
+  assert.equal(sanitizeRecords([r({ pose: 101 })]).length, 0)
+  const csv = toCsv([r({ pose: 75 })], 'other').split('\n')
+  assert.match(csv[0], /,탄착군cm,자세·절차%$/)
+  assert.match(csv[1], /,7,,75$/)
 })

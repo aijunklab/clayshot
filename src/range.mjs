@@ -139,6 +139,22 @@ export function createRange(ctx, cam, assets, opts = {}) {
   // 실제로 맞는 범위: 산탄 원(각도로는 거리와 무관) + 크게 그린 클레이 중 명중으로 쳐 주는 몫(가장 작게 그릴 때 기준)
   function reticleRadius() { return Math.max(28, f * 0.0125 * options.patternScale + (options.lead ? 0 : options.hitBox * drawnSize({ depth: Infinity }) / 2)) }
 
+// 산탄이 지나간 쪽: 화면 위 클레이 궤적에서 조준점에 가장 가까운 순간을 찾는다.
+  // 그 순간이 지나온 자리면 뒤(리드 부족), 갈 자리면 앞. 궤적에서 옆으로 더 멀면 위·아래·좌·우
+  function missSide(tAt) {
+    const p0 = project(cam, clayAt(clay, tAt).pos), a = aimPxOf()
+    if (!p0) return undefined
+    let best = { d: Math.hypot(a.px - p0.px, a.py - p0.py), tau: 0, p: p0 }
+    for (let tau = -0.6; tau <= 0.6; tau += 0.02) {
+      const c = clayAt(clay, Math.max(0, tAt + tau)), p = c.alive && project(cam, c.pos)
+      if (!p) continue
+      const d = Math.hypot(a.px - p.px, a.py - p.py)
+      if (d < best.d) best = { d, tau, p }
+    }
+    if (Math.hypot(best.p.px - p0.px, best.p.py - p0.py) > best.d) return best.tau < 0 ? 'behind' : 'ahead'
+    const rx = a.px - best.p.px, ry = a.py - best.p.py
+    return Math.abs(rx) > Math.abs(ry) ? (rx > 0 ? 'right' : 'left') : ry < 0 ? 'high' : 'low'
+  }
   function aimPxOf() {
     const c = clampToScreen(aim)
     return { px: ((c.u + 1) / 2) * W, py: ((1 - c.v) / 2) * H }
@@ -202,7 +218,8 @@ export function createRange(ctx, cam, assets, opts = {}) {
           if (d <= R * options.hitBox + (f * r.patternR) / r.dist) r = { ...r, hit: true, smoke: d <= 0.2 * R * options.hitBox, missM: 0 }
         }
       }
-      const out = { ...r, final: r.hit || shots >= 2 }
+      const miss = r.hit || !(r.patternR > 0) ? undefined : missSide(r.tAt)
+      const out = { ...r, final: r.hit || shots >= 2, ...(miss ? { miss } : {}) }
       // 산탄이 퍼진 원을 잠깐 남긴다: 얼마나 빗나갔는지, 리드가 무엇인지 눈으로 보이게
       if (r.patternR > 0) { const a = aimPxOf(); particles.push({ kind: 'ring', x: a.px, y: a.py, vx: 0, vy: 0, r: (f * r.patternR) / r.dist, life: 0.7, age: 0 }) }
       if (r.hit) {

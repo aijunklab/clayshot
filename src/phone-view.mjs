@@ -1,5 +1,13 @@
 // 핸드폰 화면에 무엇을 쓸지. 화면 하나에 제목·설명·큰 버튼 하나
-export function phoneView({ phase, shotsLeft = 2, result, seat, lv } = {}) {
+// 빗나간 쪽: 큰 화면엔 짧게(SHORT), 폰엔 고칠 점까지
+export const MISS_SHORT = { behind: '뒤로 지나감', ahead: '앞으로 지나감', high: '위로 지나감', low: '아래로 지나감', left: '왼쪽으로 지나감', right: '오른쪽으로 지나감' }
+const MISS_TIP = {
+  behind: '클레이가 지나간 자리를 쐈어요. 조금 더 앞을 겨눠요.', ahead: '클레이보다 너무 앞을 쐈어요. 조금 덜 앞서도 돼요.',
+  high: '클레이 위로 지나갔어요. 조금 낮게.', low: '클레이 아래로 지나갔어요. 조금 높게.',
+  left: '클레이 왼쪽으로 지나갔어요. 조금 오른쪽으로.', right: '클레이 오른쪽으로 지나갔어요. 조금 왼쪽으로.',
+}
+
+export function phoneView({ phase, shotsLeft = 2, result, seat, lv, coach } = {}) {
   switch (phase) {
     case 'pick': return { title: '내 이름 고르기', body: '이 반 명단이에요. 내 번호와 이름을 누르세요.' }
     case 'wait': return { title: `${seat?.squad ?? ''}조 대기 중`, body: seat?.note || '차례가 오면 진동이 울려요. 화면을 꺼 두어도 돼요.' }
@@ -17,9 +25,10 @@ export function phoneView({ phase, shotsLeft = 2, result, seat, lv } = {}) {
       if (lv?.ok) return { title: `${lv.n}단계 통과!`, body: `다음은 ${lv.n + 1}단계. 더 빠르고 더 빡빡해요.` }
       if (lv) return { title: `${lv.n}단계에서 멈춤`, body: '내 기록은 큰 화면과 다음 화면에서 확인해요.' }
       const title = result?.hit ? (result.smoke ? '스모크볼' : '명중') : '실중'
-      return { title, body: result?.hit ? '다음 클레이를 준비하세요.' : '클레이가 그대로 날아갔어요.' }
+      return { title, body: result?.hit ? '다음 클레이를 준비하세요.' : MISS_TIP[result?.miss] ?? '클레이가 그대로 날아갔어요.' }
     }
     case 'me': return { title: '', body: '' }
+    case 'coach': return { title: `${coach?.name ?? ''} 코치하기`, body: '친구가 쏘는 걸 보고, 고칠 점만 [다시]를 누르세요.' }
     default: return { title: '연결 중', body: '큰 화면과 연결하고 있어요.' }
   }
 }

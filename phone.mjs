@@ -29,6 +29,7 @@ function render() {
   $('shells').hidden = state.phase !== 'flying'
   $('names').hidden = state.phase !== 'pick'
   $('me').hidden = state.phase !== 'me'
+  $('coach').hidden = state.phase !== 'coach'
   // 영점을 맞추기 전까지만 이름을 되돌릴 수 있다(그 뒤엔 기록이 섞이니 선생님이 사대 칸에서 뺀다)
   $('namebox').hidden = !(['wait', 'turn'].includes(state.phase) && state.seat && !center)
   $('myName').textContent = state.seat?.name ?? ''
@@ -66,6 +67,7 @@ const makeLink = () => phoneLink({
     else if (m.t === 'state' && m.phase === 'pull') go('pull', { result: null })
     else if (m.t === 'state' && m.phase === 'flying') go('flying', { shotsLeft: 2, result: null })
     else if (m.t === 'stage') { state.lv = m; navigator.vibrate?.(m.ok ? [60, 60, 60, 60, 200] : [300]); state.phase === 'result' ? render() : go('result') }
+    else if (m.t === 'coach') showCoach(m)
     else if (m.t === 'me') { clearTimeout(resultTimer); showMe(m) }
     else if (m.t === 'result') {
       if (m.hit) navigator.vibrate?.([30, 40, 80])
@@ -134,7 +136,28 @@ $('names').addEventListener('click', (e) => {
   link.send({ t: 'pick', id: b.dataset.id })
   $('names').querySelectorAll('button').forEach((x) => (x.disabled = true))
 })
+// 다음 차례 학생: 지금 쏘는 친구를 항목마다 잘함/다시로. 누를 때마다 큰 화면에 보낸다(차례가 넘어가면 마지막 값이 남는다)
+function showCoach(m) {
+  const v = m.items.map(() => true)
+  $('coach').replaceChildren(...m.items.map((text, i) => {
+    const row = document.createElement('div'); row.className = 'ci'
+    const q = Object.assign(document.createElement('p'), { textContent: text })
+    const pair = document.createElement('div')
+    const mk = (label, good) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label, className: good ? 'ok' : 're' })
+      b.setAttribute('aria-pressed', String(v[i] === good))
+      b.addEventListener('click', () => { v[i] = good; pair.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); link.send({ t: 'cv', v }) })
+      return b
+    }
+    pair.append(mk('잘함', true), mk('다시', false))
+    row.append(q, pair)
+    return row
+  }))
+  go('coach', { coach: m })
+}
+
 function showMe(m) {
+  $('meCoach').hidden = !m.coach; $('meCoach').textContent = m.coach ?? ''
   $('meHead').textContent = m.head; $('meBig').textContent = m.big; $('meSub').textContent = m.sub
   $('meChartBox').hidden = !m.days.length
   $('meChart').innerHTML = chartSvg(m.days)   // protocol이 날짜·숫자·난이도 글자만 통과시킨다

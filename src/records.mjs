@@ -11,9 +11,9 @@ function valid(x) {
     int(x.grade, 1, 6) && int(x.cls, 1, 30) && int(x.no, 1, 99) && typeof x.name === 'string' && x.name.length <= 20 &&
     typeof x.squad === 'string' && x.squad.length <= 1 && Object.hasOwn(MODE_KO, x.mode) && typeof x.level === 'string' && x.level.length <= 10 &&
     int(x.clays, 0, 999) && int(x.hits, 0, 999) && int(x.first, 0, 999) && int(x.score, 0, 9999) && (x.group === null || (Number.isFinite(x.group) && x.group >= 0)) &&
-    (x.rh == null || (Array.isArray(x.rh) && x.rh.length <= 4 && x.rh.every((h) => int(h, 0, 999))))
+    (x.rh == null || (Array.isArray(x.rh) && x.rh.length <= 4 && x.rh.every((h) => int(h, 0, 999)))) && (x.pose == null || int(x.pose, 0, 100))
 }
-const pick = ({ at, sid, grade, cls, no, name, squad, mode, level, clays, hits, first, score, group, rh }) => ({ at, sid, grade, cls, no, name, squad, mode, level, clays, hits, first, score, group, rh: rh ? [...rh] : null })   // rh: 평가 라운드별 명중
+const pick = ({ at, sid, grade, cls, no, name, squad, mode, level, clays, hits, first, score, group, rh, pose }) => ({ at, sid, grade, cls, no, name, squad, mode, level, clays, hits, first, score, group, rh: rh ? [...rh] : null, pose: pose ?? null })   // rh: 평가 라운드별 명중, pose: 코치 체크 잘함 %
 
 export const sanitizeRecords = (raw) => (Array.isArray(raw) ? raw.filter(valid).map(pick) : [])
 
@@ -27,11 +27,11 @@ const cell = (v) => {
   if (/^[=+\-@]/.test(s)) s = "'" + s
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
-const HEAD = '날짜,학년,반,번호,이름,조,모드,난이도,클레이,명중,1발째명중,점수,탄착군cm'
+const HEAD = '날짜,학년,반,번호,이름,조,모드,난이도,클레이,명중,1발째명중,점수,탄착군cm,자세·절차%'
 
 export function toCsv(list, which) {
   const rows = sanitizeRecords(list).filter((x) => (which === 'eval') === (x.mode === 'eval'))
-    .map((x) => [stamp(x.at), x.grade, x.cls, x.no, x.name, x.squad, MODE_KO[x.mode], LEVEL_KO[x.level] ?? x.level, x.clays, x.hits, x.first, x.score, x.group ?? '',
+    .map((x) => [stamp(x.at), x.grade, x.cls, x.no, x.name, x.squad, MODE_KO[x.mode], LEVEL_KO[x.level] ?? x.level, x.clays, x.hits, x.first, x.score, x.group ?? '', x.pose ?? '',
       ...(which === 'eval' ? [0, 1, 2, 3].map((i) => x.rh?.[i] ?? '') : [])].map(cell).join(','))
   return '\uFEFF' + [which === 'eval' ? HEAD + ',1라운드,2라운드,3라운드,4라운드' : HEAD, ...rows].join('\n') + '\n'
 }

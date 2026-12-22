@@ -6,6 +6,7 @@ const str = (s, max) => typeof s === 'string' && s.length <= max
 // 그래프 점: 날짜 '12.1', 명중률 0~100, 난이도 글자. 폰이 SVG 문자열로 그리니 모양을 꽉 막는다
 const dayItem = (x) => x && typeof x.d === 'string' && /^\d{1,2}\.\d{1,2}$/.test(x.d) && Number.isInteger(x.r) && x.r >= 0 && x.r <= 100 && ['쉬움', '보통', '어려움', '평가'].includes(x.l)
 const bestItem = (x) => x && str(x.k, 12) && str(x.v, 12) && str(x.d, 12)
+export const MISS = ['behind', 'ahead', 'high', 'low', 'left', 'right']   // 클레이 기준 산탄이 지나간 쪽
 const rosterItem = (x) => x && str(x.id, 12) && str(x.label, 30) && typeof x.taken === 'boolean'
 
 const shapes = {
@@ -15,13 +16,16 @@ const shapes = {
   fire: (m) => seqOk(m.seq) && { seq: m.seq },
   ping: (m) => seqOk(m.id) && { id: m.id },
   pong: (m) => seqOk(m.id) && { id: m.id },
-  result: (m) => seqOk(m.seq) && typeof m.hit === 'boolean' && typeof m.smoke === 'boolean' && { seq: m.seq, hit: m.hit, smoke: m.smoke },
+  result: (m) => seqOk(m.seq) && typeof m.hit === 'boolean' && typeof m.smoke === 'boolean' && (m.miss === undefined || MISS.includes(m.miss)) &&
+    { seq: m.seq, hit: m.hit, smoke: m.smoke, ...(m.miss ? { miss: m.miss } : {}) },
+  coach: (m) => str(m.name, 20) && Array.isArray(m.items) && m.items.length <= 3 && m.items.every((x) => str(x, 24)) && { name: m.name, items: [...m.items] },
+  cv: (m) => Array.isArray(m.v) && m.v.length <= 3 && m.v.every((x) => typeof x === 'boolean') && { v: [...m.v] },
   roster: (m) => str(m.cls, 20) && Array.isArray(m.list) && m.list.length <= 60 && m.list.every(rosterItem) && { cls: m.cls, list: m.list.map(({ id, label, taken }) => ({ id, label, taken })) },
   pick: (m) => str(m.id, 12) && { id: m.id },
   seat: (m) => str(m.name, 20) && str(m.squad, 1) && (m.pad === null || (Number.isInteger(m.pad) && m.pad >= 1 && m.pad <= 6)) && typeof m.turn === 'boolean' && str(m.note, 40) &&
     { name: m.name, squad: m.squad, pad: m.pad, turn: m.turn, note: m.note },
-  me: (m) => str(m.head, 30) && str(m.big, 8) && str(m.sub, 60) && Array.isArray(m.days) && m.days.length <= 20 && m.days.every(dayItem) && Array.isArray(m.bests) && m.bests.length <= 3 && m.bests.every(bestItem) &&
-    { head: m.head, big: m.big, sub: m.sub, days: m.days.map(({ d, r, l }) => ({ d, r, l })), bests: m.bests.map(({ k, v, d }) => ({ k, v, d })) },
+  me: (m) => (m.coach === undefined || str(m.coach, 60)) && str(m.head, 30) && str(m.big, 8) && str(m.sub, 60) && Array.isArray(m.days) && m.days.length <= 20 && m.days.every(dayItem) && Array.isArray(m.bests) && m.bests.length <= 3 && m.bests.every(bestItem) &&
+    { ...(m.coach ? { coach: m.coach } : {}), head: m.head, big: m.big, sub: m.sub, days: m.days.map(({ d, r, l }) => ({ d, r, l })), bests: m.bests.map(({ k, v, d }) => ({ k, v, d })) },
   unpick: () => ({}),
   stage: (m) => Number.isInteger(m.n) && m.n >= 1 && m.n <= 10 && typeof m.ok === 'boolean' && { n: m.n, ok: m.ok },
   state: (m) => PHASES.includes(m.phase) && { phase: m.phase },

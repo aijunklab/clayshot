@@ -38,3 +38,13 @@ test('result + 단계 알림: 통과·멈춤이 제목', () => {
   assert.equal(phoneView({ phase: 'result', result: { hit: true }, lv: { n: 3, ok: true } }).title, '3단계 통과!')
   assert.equal(phoneView({ phase: 'result', result: { hit: false }, lv: { n: 5, ok: false } }).title, '5단계에서 멈춤')
 })
+
+test('실중이면 어디로 빗나갔는지와 고칠 점', () => {
+  assert.match(phoneView({ phase: 'result', result: { hit: false, miss: 'behind' } }).body, /앞을/)
+  assert.match(phoneView({ phase: 'result', result: { hit: false, miss: 'high' } }).body, /위로/)
+  assert.equal(phoneView({ phase: 'result', result: { hit: false } }).body, '클레이가 그대로 날아갔어요.')
+})
+
+test('coach: 코치하기 화면', () => {
+  assert.equal(phoneView({ phase: 'coach', coach: { name: '김서준' } }).title, '김서준 코치하기')
+})

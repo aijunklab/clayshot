@@ -8,7 +8,9 @@ export const LEVELS = Object.freeze({
 const levelValues = (k) => { const { label, ...v } = LEVELS[k]; return v }
 export const withLevel = (s, level) => ({ ...s, level, ...levelValues(level) })
 
-export const DEFAULT_SETTINGS = Object.freeze(withLevel({ widthM: 1.4, distanceM: 3.5, pullDelay: 1.15, holdCheck: true, mode: 'practice', shots: 10, evalRounds: 1, evalClays: 10, lastClass: null }, 'normal'))
+// 기다리는 학생(다음 차례)이 지금 쏘는 친구를 보며 누르는 체크 항목. 교사가 수업 설정에서 고친다
+export const COACH_ITEMS = Object.freeze(['견착하고 멈췄나요', '풀 뒤 서두르지 않고 따라갔나요', '총구를 앞쪽으로 유지했나요'])
+export const DEFAULT_SETTINGS = Object.freeze(withLevel({ widthM: 1.4, distanceM: 3.5, pullDelay: 1.15, holdCheck: true, mode: 'practice', shots: 10, evalRounds: 1, evalClays: 10, coachItems: COACH_ITEMS, lastClass: null }, 'normal'))
 export const PRACTICE_LEVELS = Object.freeze(Object.keys(LEVELS))
 const MODE_KEYS = ['zero', 'practice', 'stage', 'eval']
 const SHOTS = [5, 10, 15, 25]
@@ -29,6 +31,7 @@ export function sanitizeSettings(raw) {
   if (SHOTS.includes(raw.shots)) s.shots = raw.shots
   if (SHOTS.includes(raw.evalClays)) s.evalClays = raw.evalClays
   if ([1, 2, 3, 4].includes(raw.evalRounds)) s.evalRounds = raw.evalRounds
+  if (Array.isArray(raw.coachItems)) s.coachItems = raw.coachItems.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim().slice(0, 24)).slice(0, 3)
   const lc = raw.lastClass
   if (lc && Number.isInteger(lc.grade) && Number.isInteger(lc.cls) && lc.grade >= 1 && lc.grade <= 6 && lc.cls >= 1 && lc.cls <= 30) s.lastClass = { grade: lc.grade, cls: lc.cls }
   return s

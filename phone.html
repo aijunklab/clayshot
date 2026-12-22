@@ -53,6 +53,14 @@
   .me .bests div { background: var(--soft); border-radius: 12px; padding: 10px 12px; font-size: 12px; color: #666; }
   .me .bests b { display: block; font-family: var(--num); font-size: 22px; color: var(--ink); margin: 2px 0; }
   .me .foot { margin: 18px 0 0; text-align: center; font-size: 14px; color: var(--sub); }
+  .coach { display: grid; gap: 10px; margin-top: 22px; }
+  .coach .ci { background: var(--soft); border-radius: 12px; padding: 12px 14px; }
+  .coach .ci p { margin: 0 0 10px; font-size: 16px; font-weight: 700; color: var(--ink); }
+  .coach .ci div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .coach .ci button { min-height: 46px; border-radius: 10px; font-size: 16px; font-weight: 700; background: #fff; color: #777; box-shadow: inset 0 0 0 1px #e2ded5; }
+  .coach .ci button[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: none; }
+  .coach .ci button.re[aria-pressed="true"] { background: #b4471f; }
+  .me .mecoach { margin: 12px 0 0; font-size: 14px; color: #444; background: var(--soft); border-radius: 10px; padding: 10px 12px; }
   .flash { animation: flash .12s ease-out; }
   @keyframes flash { from { background: #fff; } }
 </style>
@@ -69,12 +77,14 @@
     <div class="shells" id="shells" hidden><i></i><i></i></div>
     <div class="names" id="names" hidden></div>
     <div class="namebox" id="namebox" hidden><span id="myName"></span><button type="button" id="notMe">내 이름이 아니에요</button></div>
+    <div class="coach" id="coach" hidden></div>
     <div class="me" id="me" hidden>
       <div class="who" id="meHead"></div>
       <div class="big" id="meBig"></div>
       <div class="sub" id="meSub"></div>
       <div class="chartbox" id="meChartBox"><h4>날짜별 명중률</h4><div id="meChart"></div></div>
       <div class="bests" id="meBests"></div>
+      <p class="mecoach" id="meCoach" hidden></p>
       <p class="foot">다음 차례를 기다려요</p>
     </div>
   </div>

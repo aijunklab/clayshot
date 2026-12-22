@@ -244,3 +244,23 @@ test('abort는 날던 클레이를 판정 없이 치운다', () => {
   for (let t = 200; t < 6000; t += 100) r.tick(t)
   assert.equal(called, 0)
 })
+
+test('빗나가면 클레이 기준 어느 쪽으로 지나갔는지 알려 준다', () => {
+  const shoot = (dir, dt, dy = 0) => {
+    const r = createRange(fakeCtx(), cam, assets, { lead: false, hitBox: 0, patternScale: 0.5 })
+    r.launch(dir, half, 0); r.tick(0); r.tick(600)
+    const p = project(cam, clayAt(r.clay(), 0.6 + dt).pos)
+    r.setAim(toUV({ px: p.px, py: p.py + dy }))
+    return r.fire().miss
+  }
+  // 옆으로 날아가는 클레이: 지나온 자리를 쏘면 뒤(리드 부족), 갈 자리를 너무 앞서 쏘면 앞
+  assert.equal(shoot('right', -0.25), 'behind')
+  assert.equal(shoot('right', 0.25), 'ahead')
+  // 가운데 클레이: 꼭대기보다 위를 쏘면 위, 떠오르는 클레이 아래를 쏘면 지나온 자리라 뒤
+  assert.equal(shoot('center', 0, -60), 'high')
+  assert.equal(shoot('center', 0, 60), 'behind')
+  const r = createRange(fakeCtx(), cam, assets, { lead: false })
+  r.launch('center', half, 0); r.tick(0); r.tick(500)
+  r.setAim(toUV(project(cam, clayAt(r.clay(), 0.5).pos)))
+  assert.equal(r.fire().miss, undefined)   // 맞히면 없음
+})
