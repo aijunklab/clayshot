@@ -34,6 +34,12 @@
   .app[data-phase="result"].hit { background: var(--clay); color: #fff; }
   .app[data-phase="result"].hit .main p, .app[data-phase="result"].hit .top, .app[data-phase="result"].hit .top b { color: #fff; }
   .app[data-phase="result"] h1 { font-size: clamp(56px, 18vw, 88px); }
+  .names { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 20px; max-height: 52dvh; overflow-y: auto; }
+  .names button { min-height: 56px; padding: 10px 12px; border-radius: 10px; background: var(--soft); font-size: 18px; font-weight: 700; text-align: left; color: var(--ink); }
+  .names button:disabled { color: #b5b5b5; background: #f4f4f4; text-decoration: line-through; }
+  .app[data-phase="turn"] { background: var(--clay); color: #fff; }
+  .app[data-phase="turn"] .main p, .app[data-phase="turn"] .top, .app[data-phase="turn"] .top b { color: #fff; }
+  .app[data-phase="turn"] .btn { background: #fff; color: var(--ink); }
   .flash { animation: flash .12s ease-out; }
   @keyframes flash { from { background: #fff; } }
 </style>
@@ -48,6 +54,7 @@
       <span><b>1</b>귀 옆에 세우기</span><span><b>2</b>견착</span><span><b>3</b>멈추기</span>
     </div>
     <div class="shells" id="shells" hidden><i></i><i></i></div>
+    <div class="names" id="names" hidden></div>
   </div>
   <div class="actions">
     <button class="btn" id="action" type="button"></button>

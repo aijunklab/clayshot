@@ -10,7 +10,8 @@ const code = location.hash.slice(1)
 const local = new URLSearchParams(location.search).has('local')
 const peerId = sessionStorage.peerId ||= Math.random().toString(36).slice(2, 12)
 
-const state = { phase: 'perm', shotsLeft: 2, result: null }
+const state = { phase: 'connect', shotsLeft: 2, result: null, seat: null, roster: null }
+const SEATED = ['calib', 'zero', 'aim', 'pull', 'flying', 'result']
 let forward = null, center = null, seq = 0, sound = null, lastAimAt = 0, resultTimer = 0
 const gesture = createGesture()
 
@@ -25,6 +26,14 @@ function render() {
   $('again').hidden = state.phase !== 'aim'
   $('steps').hidden = state.phase !== 'aim'
   $('shells').hidden = state.phase !== 'flying'
+  $('names').hidden = state.phase !== 'pick'
+  if (state.phase === 'pick') {
+    $('names').replaceChildren(...(state.roster?.list ?? []).map((s) => {
+      const b = document.createElement('button')
+      b.type = 'button'; b.textContent = s.label; b.disabled = s.taken; b.dataset.id = s.id
+      return b
+    }))
+  }
   ;[...$('shells').children].forEach((el, i) => el.classList.toggle('spent', i >= state.shotsLeft))
 }
 const go = (phase, extra = {}) => { Object.assign(state, { phase }, extra); render() }
@@ -37,6 +46,14 @@ const makeLink = () => phoneLink({
     const m = sanitizeMessage(raw)
     if (!m) return
     if (m.t === 'ping') link.send({ t: 'pong', id: m.id })
+    else if (m.t === 'roster') { center = null; go('pick', { roster: m }) }
+    else if (m.t === 'seat') {
+      state.seat = m
+      if (!m.turn) { center = null; go('wait') }
+      else if (!SEATED.includes(state.phase) && state.phase !== 'turn') { navigator.vibrate?.([200, 100, 200]); go('turn') }
+      else render()
+    }
+    else if (m.t === 'state' && m.phase === 'wait') go('wait')
     else if (m.t === 'state' && m.phase === 'zero') go('zero', { shotsLeft: 3 })
     else if (m.t === 'state' && m.phase === 'calib') { center = null; go('calib') }
     else if (m.t === 'state' && m.phase === 'aim') { gesture.reset(); go('aim') }   // 자세가 틀려 콜이 안 됐다: 다시 준비 동작
@@ -55,8 +72,8 @@ let link = code ? makeLink() : null
 function onOrientation(e) {
   if (e.alpha == null) return
   forward = forwardFromOrientation(e.alpha, e.beta, e.gamma)
-  if (state.phase === 'nosensor') go('calib')   // 첫 값이 늦게 오는 안드로이드: 늦게라도 오면 이어서 쓴다
-  if (!center) return
+  if (state.phase === 'nosensor' && state.seat?.turn) go('calib')   // 첫 값이 늦게 오는 안드로이드: 늦게라도 오면 이어서 쓴다
+  if (!center || !SEATED.includes(state.phase)) return
   const now = performance.now()
   if (now - lastAimAt >= 33) { lastAimAt = now; link.send({ t: 'aim', ...aimAngles(forward, center) }) }
   if (state.phase === 'aim' && gesture.feed(forward, center, now) === 'ready') link.send({ t: 'ready' })
@@ -76,20 +93,37 @@ document.addEventListener('visibilitychange', () => {
   if (center) { center = null; gesture.reset(); go('calib') }
 })
 
-async function turnOnSensor() {
-  sound = createSound(); sound.unlock()
-  try {
-    if (typeof DeviceOrientationEvent?.requestPermission === 'function' && (await DeviceOrientationEvent.requestPermission()) !== 'granted') return go('nosensor')
-  } catch { return go('nosensor') }
-  addEventListener('deviceorientation', onOrientation)
-  keepAwake()
+let sensorAsked = null
+function turnOnSensor() {
+  sensorAsked ||= (async () => {
+    sound = createSound(); sound.unlock()
+    try {
+      if (typeof DeviceOrientationEvent?.requestPermission === 'function' && (await DeviceOrientationEvent.requestPermission()) !== 'granted') return false
+    } catch { return false }
+    addEventListener('deviceorientation', onOrientation)
+    keepAwake()
+    return true
+  })()
+  return sensorAsked
+}
+// 사대에 서면: 센서 값이 오면 영점, 2초 안에 안 오면 센서 없음
+async function standOnPad() {
+  if (!(await turnOnSensor())) return go('nosensor')
+  if (forward) return go('calib')
   setTimeout(() => go(forward ? 'calib' : 'nosensor'), 2000)
 }
 
 $('action').addEventListener('click', () => {
-  if (state.phase === 'perm') turnOnSensor()
+  if (state.phase === 'turn') standOnPad()
   else if (state.phase === 'calib' && forward) { center = forward; link.send({ t: 'calib' }); gesture.reset(); go('zero', { shotsLeft: 3 }) }
   else if (state.phase === 'aim') link.send({ t: 'ready' })
+})
+$('names').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-id]')
+  if (!b || b.disabled) return
+  turnOnSensor()
+  link.send({ t: 'pick', id: b.dataset.id })
+  $('names').querySelectorAll('button').forEach((x) => (x.disabled = true))
 })
 $('again').addEventListener('click', () => { center = null; go('calib') })
 
