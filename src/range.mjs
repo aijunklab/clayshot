@@ -3,7 +3,7 @@ import { clayAt, project, rayFromScreen, judgeShot, launchClay } from './trap.mj
 import { clampToScreen } from './aim.mjs'
 
 const CLAY_D = 0.11
-const SHOW_SCALE = 12         // 실제 크기의 12배: 시험판에서 "훨씬 커도 된다"는 교사 피드백. 판정과는 무관
+const SHOW_SCALE = 20         // 실제 크기의 20배: 시험판에서 두 번 "훨씬 더 키우자"는 교사 피드백
 const MIN_PX = 50             // 멀어져도 이보다 작게 그리면 뒷줄에서 찾을 수 없다
 const SLOWMO = { ms: 200, rate: 0.25 }
 
@@ -42,6 +42,8 @@ export function createRange(ctx, cam, assets, opts = {}) {
     return el > 0.07 ? assets.clay.low : el < -0.07 ? assets.clay.high : assets.clay.mid
   }
 
+  const drawnSize = (p) => Math.max(MIN_PX, (f * CLAY_D * SHOW_SCALE) / p.depth) * 1.2
+
   function draw() {
     ctx.clearRect(0, 0, W, H)
     ctx.drawImage(assets.bg, 0, 0, W, H)
@@ -49,7 +51,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
       const { pos, alive } = clayAt(clay, simT)
       const p = alive && project(cam, pos)
       if (p) {
-        const size = Math.max(MIN_PX, (f * CLAY_D * SHOW_SCALE) / p.depth) * 1.2
+        const size = drawnSize(p)
         ctx.save()
         ctx.filter = 'drop-shadow(0 0 2px rgba(255,255,255,.95)) drop-shadow(0 0 6px rgba(255,255,255,.55))'
         ctx.drawImage(spriteFor(pos), p.px - size / 2, p.py - size / 2, size, size)
@@ -127,7 +129,15 @@ export function createRange(ctx, cam, assets, opts = {}) {
     fire() {
       if (!clay || resolved || shots >= 2) return null
       shots++
-      const r = judgeShot({ clay, tSec: simT, ray: rayFromScreen(cam, aim.u, aim.v), patternScale: options.patternScale, lead: options.lead })
+      let r = judgeShot({ clay, tSec: simT, ray: rayFromScreen(cam, aim.u, aim.v), patternScale: options.patternScale, lead: options.lead })
+      // 리드를 끈 연습에선 보이는 대로 맞는다: 크게 그린 클레이에 산탄 원이 닿으면 명중
+      if (!options.lead && !r.hit && r.patternR > 0) {
+        const p = project(cam, clayAt(clay, simT).pos), a = aimPxOf()
+        if (p) {
+          const R = drawnSize(p) / 2, d = Math.hypot(a.px - p.px, a.py - p.py)
+          if (d <= R + (f * r.patternR) / r.dist) r = { ...r, hit: true, smoke: d <= 0.2 * R, missM: 0 }
+        }
+      }
       const out = { ...r, final: r.hit || shots >= 2 }
       // 산탄이 퍼진 원을 잠깐 남긴다: 얼마나 빗나갔는지, 리드가 무엇인지 눈으로 보이게
       if (r.patternR > 0) { const a = aimPxOf(); particles.push({ kind: 'ring', x: a.px, y: a.py, vx: 0, vy: 0, r: (f * r.patternR) / r.dist, life: 0.7, age: 0 }) }

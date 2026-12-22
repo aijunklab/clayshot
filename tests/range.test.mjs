@@ -123,3 +123,14 @@ test('every shot leaves a pellet ring sized like the real pattern', () => {
   const want = (f * shot.patternR) / shot.dist
   assert.ok(ctx.calls.some((c) => c[0] === 'arc' && Math.abs(c[3] - want) < 1), `want ${want}`)
 })
+
+test('without lead, a ring touching the drawn clay counts as a hit (what you see is what you hit)', () => {
+  const r = createRange(fakeCtx(), cam, assets, { lead: false, patternScale: 1 })
+  r.launch('center', half, 0)
+  r.tick(400)
+  const p = project(cam, clayAt(r.clay(), r.simTime()).pos)
+  // 그려진 클레이 가장자리 바로 안쪽을 겨눈다: 실제 크기 판정이면 빗나감
+  const off = 0.45 * Math.max(50, (cam.lensMm / cam.sensorMm) * 1920 * 0.11 * 20 / p.depth) * 1.2
+  r.setAim({ u: (p.px + off) / 960 - 1, v: 1 - p.py / 540 })
+  assert.equal(r.fire().hit, true)
+})
