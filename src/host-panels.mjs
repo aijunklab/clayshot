@@ -69,11 +69,13 @@ function setup(body, ctx) {
 }
 
 // 반 하나씩 고치는 명단 칸: 위에 반 목록, 아래에 번호·이름·조 표. 엑셀에서 복사해 아무 이름 칸에 붙여 넣으면 줄이 채워진다
-const SQ = 'ABCDEF'
+const SQ = 'ABCDEF', PER_COL = 10
 function rosterEditor(ctx) {
   const box = el('div', { class: 'roster' })
   let ed = null   // { grade, cls, orig, rows }
   const keyOf = (g, c) => `${g}-${c}`
+  // type=number 칸은 윈도우가 입력기를 영어로 바꿔 놓아 이름 칸까지 영어가 된다. 글자 칸에 숫자만 받는다
+  const numIn = (props, max, onval) => { const x = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', class: 'num', ...props }); x.addEventListener('input', () => { x.value = x.value.replace(/\D/g, '').slice(0, max > 9 ? 2 : 1); onval(Number(x.value) || null) }); return x }
   const openClass = (g, c) => {
     ed = g ? { grade: g, cls: c, orig: keyOf(g, c), rows: studentsOf(ctx.getRoster(), g, c).map(({ no, name, squad }) => ({ no, name, squad })) }
       : { grade: ed?.grade ?? classesOf(ctx.getRoster())[0]?.grade ?? 1, cls: null, orig: null, rows: [] }
@@ -103,12 +105,14 @@ function rosterEditor(ctx) {
     // 아직 아무것도 안 썼을 땐 빨간 안내를 띄우지 않는다
     errs.replaceChildren(...(f.length ? pr : []).slice(0, 3).map((t) => el('p', { class: 'err', textContent: t })))
     if (kSel) {
+      // 직접 고르기 전, 아직 조가 하나도 없으면 인원에 맞춰(5명 안팎) 개수를 따라간다
+      if (!kSel.dataset.touched && !f.some((r) => r.squad)) kSel.value = String(Math.min(6, Math.max(1, Math.ceil(f.length / 5))))
       const k = Math.min(Number(kSel.value), Math.max(1, f.length)), base = Math.floor(f.length / k), extra = f.length % k
       splitNote.textContent = f.length ? `${f.length}명을 ${k}개 조로: ${[...SQ.slice(0, k)].map((s, q) => `${s}조 ${base + (q < extra ? 1 : 0)}명`).join(', ')}. 한 조는 한 번에 같이 사대에 서는 학생들이에요.` : '이름을 넣으면 조를 나눌 수 있어요.'
     }
     save.textContent = ed.cls ? `${ed.grade}학년 ${ed.cls}반 ${f.length}명 저장` : '저장'
     save.disabled = pr.length > 0
-    for (const tr of box.querySelectorAll('.rrow')) {
+    for (const tr of box.querySelectorAll('.rrow:not(.th)')) {
       const r = ed.rows[tr.dataset.i]
       tr.classList.toggle('ghost', +tr.dataset.i === ed.rows.length - 1 && !r?.name.trim())
       tr.classList.toggle('dup', !!r?.name.trim() && f.filter((x) => x.no === r.no).length > 1)
@@ -132,16 +136,18 @@ function rosterEditor(ctx) {
       el('button', { type: 'button', class: 'add', 'aria-pressed': String(!!ed && !ed.orig), onclick: () => openClass(null) }, '+ 새 반'))
     if (!ed) return box.replaceChildren(...[chips, el('p', { class: 'note', textContent: '위에서 반을 고르거나 새 반을 만드세요.' })].filter(Boolean))
     // 드롭다운은 화살표 때문에 숫자가 치우쳐 보여서, 옆 '반' 칸과 같은 숫자 칸으로
-    const gradeSel = el('input', { type: 'number', min: 1, max: 6, value: ed.grade ?? '', placeholder: '학년', 'aria-label': '학년', oninput: () => { ed.grade = Number(gradeSel.value) || null; refresh() } })
-    const clsIn = el('input', { type: 'number', min: 1, max: 30, value: ed.cls ?? '', placeholder: '반', 'aria-label': '반', oninput: () => { ed.cls = Number(clsIn.value) || null; refresh() } })
-    const tbl = el('div', { class: 'rtable' }, el('div', { class: 'rrow th' }, el('span', { textContent: '번호' }), el('span', { textContent: '이름' }), el('span', { textContent: '조' }), el('span')))
-    const nameAt = (i) => tbl.querySelectorAll('.rrow input[type=text]')[i]
+    const gradeSel = numIn({ value: ed.grade ?? '', placeholder: '학년', 'aria-label': '학년' }, 6, (v) => { ed.grade = v; refresh() })
+    const clsIn = numIn({ value: ed.cls ?? '', placeholder: '반', 'aria-label': '반' }, 30, (v) => { ed.cls = v; refresh() })
+    const head = () => el('div', { class: 'rrow th' }, el('span', { textContent: '번호' }), el('span', { textContent: '이름' }), el('span', { textContent: '조' }), el('span'))
+    const tbl = el('div', { class: 'rtable' })
+    const put = (r, i) => { if (i % PER_COL === 0) tbl.append(head()); tbl.append(makeRow(r, i)) }
+    const nameAt = (i) => tbl.querySelectorAll('.rrow .nm')[i]
     const makeRow = (r, i) => {
-      const no = el('input', { type: 'number', min: 1, max: 99, value: r.no, 'aria-label': `${i + 1}번째 줄 번호`, oninput: () => { r.no = Number(no.value); refresh() } })
-      const name = el('input', { type: 'text', maxLength: 20, value: r.name, placeholder: i === 0 ? '이름 (엑셀에서 복사해 붙여 넣어도 돼요)' : '이름', 'aria-label': `${i + 1}번째 줄 이름`,
+      const no = numIn({ value: r.no, 'aria-label': `${i + 1}번째 줄 번호` }, 99, (v) => { r.no = v; refresh() })
+      const name = el('input', { type: 'text', class: 'nm', lang: 'ko', autocomplete: 'off', maxLength: 20, value: r.name, placeholder: '이름', 'aria-label': `${i + 1}번째 줄 이름`,
         oninput: () => {
           r.name = name.value
-          if (r.name.trim() && i === ed.rows.length - 1) { const b = blank(); ed.rows.push(b); tbl.append(makeRow(b, i + 1)) }
+          if (r.name.trim() && i === ed.rows.length - 1) { const b = blank(); ed.rows.push(b); put(b, i + 1) }
           refresh()
         },
         onkeydown: (e) => { if (e.key === 'Enter' || (e.key === 'ArrowDown')) { e.preventDefault(); nameAt(i + 1)?.focus() } else if (e.key === 'ArrowUp') { e.preventDefault(); nameAt(i - 1)?.focus() } } })
@@ -152,12 +158,13 @@ function rosterEditor(ctx) {
       const tr = el('div', { class: 'rrow' }, no, name, sq, del); tr.dataset.i = i
       return tr
     }
-    ed.rows.forEach((r, i) => tbl.append(makeRow(r, i)))
+    ed.rows.forEach(put)
     const f0 = filled(), have = new Set(f0.map((r) => r.squad).filter(Boolean)).size
-    kSel = el('select', { 'aria-label': '조 개수', onchange: refresh }, [1, 2, 3, 4, 5, 6].map((k) => el('option', { value: k, textContent: k, selected: k === (have || Math.max(1, Math.ceil(f0.length / 5))) })))
+    kSel = el('select', { 'aria-label': '조 개수', onchange: () => { kSel.dataset.touched = '1'; refresh() } }, [1, 2, 3, 4, 5, 6].map((k) => el('option', { value: k, textContent: k, selected: k === (have || Math.max(1, Math.ceil(f0.length / 5))) })))
     const split = (rand) => { const done = autoSquads(filled(), Number(kSel.value), rand); if (done.length) { ed.rows = done; draw() } }
     box.replaceChildren(...[chips,
       el('div', { class: 'rhead' }, el('label', { class: 'rcls' }, gradeSel, '학년', clsIn, '반'), meta),
+      el('p', { class: 'note', textContent: '엑셀이나 나이스에서 번호와 이름을 복사해 아무 이름 칸에 붙여 넣으면 한 번에 들어가요. Enter를 누르면 다음 칸으로 가요.' }),
       tbl,
       el('div', { class: 'rsplit' }, el('span', { textContent: '조 나누기' }), kSel, el('span', { textContent: '개 조로' }),
         el('button', { type: 'button', class: 'pbtn line', textContent: '번호순으로', title: '1번부터 차례로 A조, B조…', onclick: () => split(null) }),
