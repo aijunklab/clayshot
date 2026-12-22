@@ -1,0 +1,15 @@
+// 핸드폰 화면에 무엇을 쓸지. 화면 하나에 제목·설명·큰 버튼 하나
+export function phoneView({ phase, shotsLeft = 2, result } = {}) {
+  switch (phase) {
+    case 'perm': return { title: '핸드폰이 총이 됩니다', body: '기울이면 큰 화면의 조준점이 움직여요. 먼저 센서를 켜 주세요.', button: '센서 켜기' }
+    case 'nosensor': return { title: '조준 센서가 없어요', body: '이 기기는 조준 센서를 쓸 수 없어요. 선생님께 말하고 예비 기기를 쓰세요.' }
+    case 'calib': return { title: '영점 맞추기', body: '총처럼 들고 큰 화면 가운데를 겨눈 채로 누르세요.', button: '가운데를 겨눴어요' }
+    case 'aim': return { title: '준비 자세', body: '핸드폰을 귀 옆에 세웠다가 화면 쪽으로 견착하고 잠깐 멈추면 클레이가 나가요.', button: '버튼으로 부르기' }
+    case 'flying': return { title: '쏘세요', body: `화면 아무 데나 누르면 발사. ${shotsLeft}발 남았어요.` }
+    case 'result': {
+      const title = result?.hit ? (result.smoke ? '스모크볼' : '명중') : '실중'
+      return { title, body: result?.hit ? '다음 클레이를 준비하세요.' : '클레이가 그대로 날아갔어요.' }
+    }
+    default: return { title: '연결 중', body: '큰 화면과 연결하고 있어요.' }
+  }
+}

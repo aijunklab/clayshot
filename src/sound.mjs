@@ -1,0 +1,27 @@
+// 효과음을 파일 없이 합성한다: 산탄총 발사(낮은 쿵 + 짧은 잡음), 클레이 깨짐(높은 파열음)
+export function createSound() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)()
+  const noise = (sec) => {
+    const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate), d = b.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    return b
+  }
+  const burst = ({ sec, filter, freq, gain, decay, delay = 0 }) => {
+    const t = ctx.currentTime + delay
+    const src = ctx.createBufferSource(); src.buffer = noise(sec)
+    const f = ctx.createBiquadFilter(); f.type = filter; f.frequency.value = freq
+    const g = ctx.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + decay)
+    src.connect(f).connect(g).connect(ctx.destination); src.start(t)
+  }
+  return {
+    unlock: () => ctx.resume(),
+    shot() {
+      burst({ sec: 0.6, filter: 'lowpass', freq: 900, gain: 1.4, decay: 0.45 })
+      burst({ sec: 0.1, filter: 'highpass', freq: 2500, gain: 0.6, decay: 0.06 })
+    },
+    smash(big = false) {
+      burst({ sec: 0.3, filter: 'bandpass', freq: 3200, gain: big ? 1 : 0.7, decay: 0.18 })
+      burst({ sec: 1.2, filter: 'lowpass', freq: 500, gain: 0.25, decay: 1.0, delay: 0.25 })   // 멀리서 돌아오는 메아리
+    },
+  }
+}
