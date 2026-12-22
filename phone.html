@@ -63,6 +63,9 @@
   .coach .ci button[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: none; }
   .coach .ci button.re[aria-pressed="true"] { background: #b4471f; }
   .me .mecoach { margin: 12px 0 0; font-size: 14px; color: #444; background: var(--soft); border-radius: 10px; padding: 10px 12px; }
+  .codeForm { display: grid; gap: 12px; margin-top: 24px; }
+  .codeForm > * { width: 100%; min-width: 0; box-sizing: border-box; margin: 0; }
+  .codeForm input { font: inherit; font-size: 34px; font-weight: 800; letter-spacing: .2em; text-align: center; padding: 14px; border: 2px solid #ddd; border-radius: 12px; }
   .flash { animation: flash .12s ease-out; }
   @keyframes flash { from { background: #fff; } }
 </style>
@@ -73,6 +76,7 @@
   <div class="main">
     <h1 id="title"></h1>
     <p id="body"></p>
+    <form class="codeForm" id="codeForm" hidden><input id="codeIn" type="text" inputmode="numeric" autocomplete="off" aria-label="방 번호 6자리" placeholder="000000"><button class="btn" type="submit">들어가기</button></form>
     <div class="steps" id="steps" hidden>
       <span><b>1</b>귀 옆에 세우기</span><span><b>2</b>견착</span><span><b>3</b>멈추기</span>
     </div>

@@ -77,6 +77,7 @@
   .board .qr svg { width: 11cqw; height: 11cqw; display: block; }
   .board h2 { margin: 0; font-size: 1.5cqw; font-weight: 700; line-height: 1.3; }
   .board .code { font-family: var(--num); font-weight: 700; font-size: 3.6cqw; letter-spacing: .12em; margin-top: .4cqw; }
+  .board .codeHelp { margin: .3cqw 0 0; font-size: 1.05cqw; color: var(--sub2); word-break: keep-all; }
   .board p { margin: .5cqw 0 0; font-size: 1.05cqw; color: var(--sub2); }
   .pads { position: absolute; left: 3cqw; right: 3cqw; bottom: 3cqw; display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.2cqw; }
   .pad { background: rgba(214,210,200,.94); border-radius: .3cqw; padding: 1cqw 1.2cqw; min-height: 8.5cqw; display: grid; grid-template-rows: auto 1fr auto; text-align: left; box-shadow: inset 0 -.35cqw 0 rgba(0,0,0,.12); transition: background .4s; }
@@ -318,7 +319,7 @@
     <button class="back" type="button" id="back">← 처음으로</button>
     <div class="board">
       <div class="qr" id="qr"></div>
-      <div><h2>핸드폰으로 QR을 찍고<br>내 이름을 고르세요</h2><div class="code" id="code"></div><p id="modeNote"></p></div>
+      <div><h2>핸드폰으로 QR을 찍고<br>내 이름을 고르세요</h2><div class="code" id="code"></div><p class="codeHelp" id="codeHelp"></p><p id="modeNote"></p></div>
     </div>
     <div class="pads" id="pads"></div>
     <div class="go"><span id="count"></span><span class="squad" id="squad"></span><span class="waitNote" id="waitNote"></span><button class="gbtn ghost" type="button" id="nextBtn"></button><button class="gbtn" type="button" id="startBtn" disabled>사격 시작</button></div>

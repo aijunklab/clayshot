@@ -63,7 +63,7 @@ const makeLink = () => phoneLink({
     }
     else if (m.t === 'state' && m.phase === 'wait') go('wait', { tint: null })
     else if (m.t === 'state' && m.phase === 'zero') go('zero', { shotsLeft: 3 })
-    else if (m.t === 'state' && m.phase === 'calib') { center = null; go('calib') }
+    else if (m.t === 'state' && m.phase === 'calib') { center = null; go(forward ? 'calib' : 'turn') }   // 새로 연 폰은 센서부터 켠다
     else if (m.t === 'state' && m.phase === 'aim' && !center) go('calib')   // 영점을 잃은 폰(화면 껐다 켬): 쏘기 전에 다시 맞춘다
     else if (m.t === 'state' && m.phase === 'aim') { gesture.reset(); go('aim') }   // 자세가 틀려 콜이 안 됐다: 다시 준비 동작
     else if (m.t === 'state' && m.phase === 'pull') go('pull', { result: null, tint: m.tint ?? null })
@@ -188,5 +188,11 @@ $('app').addEventListener('pointerdown', (e) => {
   go(state.phase, { shotsLeft: state.shotsLeft - 1 })
 })
 
-if (!code) go('none', {}), ($('title').textContent = '방 코드가 없어요'), ($('body').textContent = '큰 화면의 QR을 다시 찍어 주세요.')
-else render()
+// 카메라가 안 되는 폰: 주소를 직접 치고 큰 화면의 숫자 6자리를 넣는다
+if (!code) {
+  go('none', {}); $('mode').hidden = true; $('title').textContent = '방 번호 넣기'; $('body').textContent = '큰 화면 QR 옆의 숫자 6자리를 넣으세요.'
+  const f = $('codeForm'), inp = $('codeIn')
+  f.hidden = false
+  inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6) })
+  f.addEventListener('submit', (e) => { e.preventDefault(); if (/^\d{6}$/.test(inp.value)) { location.hash = inp.value; location.reload() } else inp.focus() })
+} else render()
