@@ -1,0 +1,24 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { sanitizeMessage } from '../src/protocol.mjs'
+
+test('accepts aim', () => assert.deepEqual(sanitizeMessage({ t: 'aim', yaw: 0.1, pitch: -0.2 }), { t: 'aim', yaw: 0.1, pitch: -0.2 }))
+test('accepts fire and drops extra fields', () => assert.deepEqual(sanitizeMessage({ t: 'fire', seq: 3, evil: 1 }), { t: 'fire', seq: 3 }))
+test('accepts result', () => assert.deepEqual(sanitizeMessage({ t: 'result', seq: 1, hit: true, smoke: false }), { t: 'result', seq: 1, hit: true, smoke: false }))
+test('rejects unknown type', () => assert.equal(sanitizeMessage({ t: 'boom' }), null))
+test('rejects NaN aim', () => assert.equal(sanitizeMessage({ t: 'aim', yaw: NaN, pitch: 0 }), null))
+test('rejects huge aim', () => assert.equal(sanitizeMessage({ t: 'aim', yaw: 1e9, pitch: 0 }), null))
+test('rejects string aim', () => assert.equal(sanitizeMessage({ t: 'aim', yaw: '0.1', pitch: 0 }), null))
+test('rejects bad seq', () => {
+  assert.equal(sanitizeMessage({ t: 'fire', seq: -1 }), null)
+  assert.equal(sanitizeMessage({ t: 'fire', seq: 1.5 }), null)
+  assert.equal(sanitizeMessage({ t: 'fire', seq: 10000 }), null)
+})
+test('rejects non objects', () => {
+  assert.equal(sanitizeMessage(null), null)
+  assert.equal(sanitizeMessage('aim'), null)
+})
+test('accepts state with known phase only', () => {
+  assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'flying' }), { t: 'state', phase: 'flying' })
+  assert.equal(sanitizeMessage({ t: 'state', phase: 'party' }), null)
+})

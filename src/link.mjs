@@ -1,0 +1,125 @@
+// 핸드폰 ↔ 큰 화면 연결. WebRTC 직접 연결을 먼저 시도하고, 열리지 않으면 Firebase 경로를 중계로 쓴다
+// signal: { write(path, v), push(path, v), remove(path), watch(path, cb) -> 구독 해제 }
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+export const rtcFactory = () => new RTCPeerConnection(ICE)
+
+// 목록 경로에서 처음 보는 항목만 넘긴다
+function newItems(seen, list, fn) {
+  for (const [k, v] of Object.entries(list || {})) if (!seen.has(k)) { seen.add(k); fn(v) }
+}
+
+const channelsOf = (pc) => ({
+  aim: pc.createDataChannel('aim', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 }),
+  ctl: pc.createDataChannel('ctl', { negotiated: true, id: 1 }),
+})
+const parse = (e) => { try { return JSON.parse(e.data) } catch { return null } }
+
+export function phoneLink({ code, peerId, signal, rtc = rtcFactory, onMessage, onMode, setTimer = setTimeout, timeoutMs = 5000 }) {
+  const base = `clayshot/${code}`
+  const me = `${base}/peers/${peerId}`
+  const relay = `${base}/relay/${peerId}`
+  let mode = null
+  const offs = []
+  const pc = rtc()
+  const ch = channelsOf(pc)
+  const setMode = (m) => { if (mode !== m) { mode = m; onMode(m) } }
+
+  for (const c of Object.values(ch)) c.onmessage = (e) => { const m = parse(e); if (m) onMessage(m) }
+  ch.ctl.onopen = () => setMode('direct')
+  pc.onicecandidate = (e) => e.candidate && signal.push(`${me}/iceP`, e.candidate.toJSON())
+
+  ;(async () => {
+    await signal.remove(me)
+    const offer = await pc.createOffer()
+    await pc.setLocalDescription(offer)
+    await signal.write(`${me}/offer`, { type: offer.type, sdp: offer.sdp, at: Date.now() })
+    let answered = false
+    const seenIce = new Set()
+    offs.push(signal.watch(`${me}/answer`, (a) => { if (a && !answered) { answered = true; pc.setRemoteDescription(a) } }))
+    offs.push(signal.watch(`${me}/iceH`, (l) => newItems(seenIce, l, (c) => pc.addIceCandidate(c).catch(() => {}))))
+  })()
+
+  setTimer(() => {
+    if (mode === 'direct') return
+    const seen = new Set()
+    offs.push(signal.watch(`${relay}/down`, (l) => newItems(seen, l, onMessage)))
+    setMode('relay')
+  }, timeoutMs)
+
+  return {
+    send(msg) {
+      if (mode === 'direct') {
+        const c = msg.t === 'aim' ? ch.aim : ch.ctl
+        if (c.readyState === 'open') c.send(JSON.stringify(msg))
+      } else if (mode === 'relay') {
+        if (msg.t === 'aim') signal.write(`${relay}/up/aim`, msg)   // 조준은 최신 값만 의미 있다: 덮어쓴다
+        else signal.push(`${relay}/up/ev`, msg)
+      }
+    },
+    mode: () => mode,
+    close() { offs.forEach((f) => f()); pc.close() },
+  }
+}
+
+export function hostLink({ code, signal, rtc = rtcFactory, onPeer, onMessage }) {
+  const base = `clayshot/${code}`
+  const peers = new Map()   // peerId → { at, pc, ch, offs, direct }
+  signal.write(`${base}/host`, { at: Date.now() })
+
+  function connect(id, offer) {
+    const old = peers.get(id)
+    if (old) { old.pcOffs.forEach((f) => f()); old.pc.close() }
+    const pc = rtc()
+    const ch = channelsOf(pc)
+    const p = old || { relayOffs: [], direct: false }
+    Object.assign(p, { at: offer.at, pc, ch, pcOffs: [], direct: false })
+    peers.set(id, p)
+    for (const c of Object.values(ch)) c.onmessage = (e) => { const m = parse(e); if (m) onMessage(id, m) }
+    ch.ctl.onopen = () => { p.direct = true }
+    ch.ctl.onclose = () => { p.direct = false }
+    pc.onicecandidate = (e) => e.candidate && signal.push(`${base}/peers/${id}/iceH`, e.candidate.toJSON())
+    ;(async () => {
+      await pc.setRemoteDescription({ type: offer.type, sdp: offer.sdp })
+      const answer = await pc.createAnswer()
+      await pc.setLocalDescription(answer)
+      await signal.write(`${base}/peers/${id}/answer`, { type: answer.type, sdp: answer.sdp })
+      const seenIce = new Set()
+      p.pcOffs.push(signal.watch(`${base}/peers/${id}/iceP`, (l) => newItems(seenIce, l, (c) => pc.addIceCandidate(c).catch(() => {}))))
+    })()
+    if (!old) {
+      const seen = new Set()
+      let lastAim = null
+      p.relayOffs.push(signal.watch(`${base}/relay/${id}/up`, (up) => {
+        if (!up) return
+        if (up.aim && JSON.stringify(up.aim) !== lastAim) { lastAim = JSON.stringify(up.aim); onMessage(id, up.aim) }
+        newItems(seen, up.ev, (m) => onMessage(id, m))
+      }))
+      onPeer(id)
+    }
+  }
+
+  const off = signal.watch(`${base}/peers`, (all) => {
+    for (const [id, v] of Object.entries(all || {})) {
+      if (id.length > 24 || !v?.offer?.sdp) continue
+      if (peers.get(id)?.at !== v.offer.at) connect(id, v.offer)
+    }
+  })
+
+  return {
+    send(id, msg) {
+      const p = peers.get(id)
+      if (!p) return
+      if (p.direct) {
+        const c = msg.t === 'aim' ? p.ch.aim : p.ch.ctl
+        if (c.readyState === 'open') return c.send(JSON.stringify(msg))
+      }
+      signal.push(`${base}/relay/${id}/down`, msg)
+    },
+    modeOf: (id) => (peers.get(id)?.direct ? 'direct' : 'relay'),
+    async close() {
+      off()
+      for (const p of peers.values()) { p.pcOffs.forEach((f) => f()); p.relayOffs.forEach((f) => f()); p.pc.close() }
+      await signal.remove(base)
+    },
+  }
+}

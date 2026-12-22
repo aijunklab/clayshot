@@ -1,0 +1,37 @@
+// 테스트용 메모리 Firebase: 경로 트리 + 경로 구독
+export function createFakeSignal() {
+  const root = {}
+  const subs = []
+  let n = 0
+  const parts = (p) => p.split('/').filter(Boolean)
+  const get = (p) => parts(p).reduce((o, k) => (o == null ? undefined : o[k]), root)
+  const notify = (p) => { for (const s of subs) if (p.startsWith(s.path) || s.path.startsWith(p)) s.cb(structuredClone(get(s.path)) ?? null) }
+  const setAt = (p, v) => {
+    const ks = parts(p); let o = root
+    for (const k of ks.slice(0, -1)) o = o[k] ??= {}
+    if (v === null) delete o[ks.at(-1)]; else o[ks.at(-1)] = structuredClone(v)
+    notify(p)
+  }
+  return {
+    root,
+    write: async (p, v) => setAt(p, v),
+    push: async (p, v) => setAt(`${p}/k${String(n++).padStart(6, '0')}`, v),
+    remove: async (p) => setAt(p, null),
+    watch(path, cb) { const s = { path, cb }; subs.push(s); cb(structuredClone(get(path)) ?? null); return () => subs.splice(subs.indexOf(s), 1) },
+  }
+}
+
+// 직접 연결이 끝내 열리지 않는 가짜 RTCPeerConnection (학교 와이파이 차단 상황)
+export function deadRtc() {
+  return {
+    createDataChannel: () => ({ readyState: 'connecting', send() {}, close() {} }),
+    createOffer: async () => ({ type: 'offer', sdp: 'o' }),
+    createAnswer: async () => ({ type: 'answer', sdp: 'a' }),
+    setLocalDescription: async () => {},
+    setRemoteDescription: async () => {},
+    addIceCandidate: async () => {},
+    close() {},
+  }
+}
+
+export const tick = () => new Promise((r) => setTimeout(r, 0))
