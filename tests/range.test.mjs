@@ -160,3 +160,22 @@ test('a normal hit throws more than a handful of shards', () => {
   const pieces = ctx.calls.filter((c) => c[0] === 'drawImage' && c[1] !== assets.bg).length
   assert.ok(pieces >= 8, `pieces=${pieces}`)
 })
+
+test('hold point sits just above the trap house front edge', () => {
+  const r = createRange(fakeCtx(), cam, assets)
+  const h = r.holdPoint()
+  assert.ok(Math.abs(h.px - 960) < 1 && h.py > 340 && h.py < 372, `hold=${h.px},${h.py}`)
+})
+test('nearHold: aiming at the trap house yes, screen center no', () => {
+  const r = createRange(fakeCtx(), cam, assets)
+  const h = r.holdPoint()
+  r.setAim({ u: h.u, v: h.v }); assert.equal(r.nearHold(), true)
+  r.setAim({ u: 0, v: 0 }); assert.equal(r.nearHold(), false)
+})
+test('launch kicks up dust from the trap house roof', () => {
+  const ctx = fakeCtx()
+  const r = createRange(ctx, cam, assets)
+  r.launch('center', half, 0); ctx.calls.length = 0; r.tick(16)
+  const roof = project(cam, [0, 15, 0.9])
+  assert.ok(ctx.calls.some((c) => c[0] === 'arc' && Math.abs(c[1] - roof.px) < 60 && Math.abs(c[2] - roof.py) < 30 && c[3] > 4), 'dust near roof')
+})

@@ -68,3 +68,11 @@ test('aim filter still follows a fast swing quickly', () => {
   for (let i = 1; i <= 8; i++) o = f.feed({ yaw: Math.min(0.5, i * 0.1), pitch: 0 }, (t = i * 33))
   assert.ok(o.yaw > 0.4, `yaw=${o.yaw} at ${t}ms`)
 })
+
+import { screenToAngles } from '../src/aim.mjs'
+test('screenToAngles is the inverse of anglesToScreen', () => {
+  const geo = screenGeometry({ widthM: 1.4, distanceM: 3.5 })
+  const a = screenToAngles({ u: 0.3, v: 0.2 }, geo)
+  const s = anglesToScreen(a, geo)
+  assert.ok(Math.abs(s.u - 0.3) < 1e-9 && Math.abs(s.v - 0.2) < 1e-9)
+})

@@ -5,6 +5,10 @@ import { clampToScreen } from './aim.mjs'
 const CLAY_D = 0.11
 const SHOW_SCALE = 20         // 실제 크기의 20배: 시험판에서 두 번 "훨씬 더 키우자"는 교사 피드백
 const MAX_SHOT_M = 50
+// 홀드 포인트: 실제 트랩 사수가 총을 대고 콜하는 자리 = 트랩하우스 앞 가장자리 바로 위
+const HOLD_AT = [0, 14, 1.05]
+const ROOF = [0, 15, 0.9]   // trap.mjs의 발사 위치
+const HOLD_PX = 130
 const MIN_PX = 50             // 멀어져도 이보다 작게 그리면 뒷줄에서 찾을 수 없다
 const SLOWMO = { ms: 200, rate: 0.25 }
 
@@ -47,6 +51,9 @@ export function createRange(ctx, cam, assets, opts = {}) {
 
   const drawnSize = (p) => Math.max(MIN_PX, (f * CLAY_D * SHOW_SCALE) / p.depth) * 1.2
 
+  const hp = project(cam, HOLD_AT)
+  const hold = { px: hp.px, py: hp.py, u: hp.px / (W / 2) - 1, v: 1 - hp.py / (H / 2) }
+
   function draw() {
     ctx.clearRect(0, 0, W, H)
     ctx.drawImage(assets.bg, 0, 0, W, H)
@@ -63,6 +70,12 @@ export function createRange(ctx, cam, assets, opts = {}) {
         ctx.restore()
       }
     }
+    if (!clay || resolved) {
+      // 기다리는 동안 총을 댈 자리를 살짝 표시
+      ctx.globalAlpha = 0.75; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2
+      ctx.beginPath(); ctx.moveTo(hold.px - 40, hold.py + 6); ctx.lineTo(hold.px - 40, hold.py); ctx.lineTo(hold.px + 40, hold.py); ctx.lineTo(hold.px + 40, hold.py + 6); ctx.stroke()
+      ctx.globalAlpha = 1
+    }
     for (const q of particles) {
       const fade = Math.max(0, 1 - q.age / q.life)
       if (q.kind === 'wave') {
@@ -78,7 +91,8 @@ export function createRange(ctx, cam, assets, opts = {}) {
       } else if (q.kind === 'puff') {
         const rr = q.r + q.grow * Math.sqrt(q.age / q.life)
         const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, rr)
-        g.addColorStop(0, `rgba(236,110,40,${0.85 * fade})`); g.addColorStop(1, 'rgba(236,110,40,0)')
+        const col = q.color || '236,110,40'
+        g.addColorStop(0, `rgba(${col},${0.85 * fade})`); g.addColorStop(1, `rgba(${col},0)`)
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, Math.PI * 2); ctx.fill()
       } else if (q.kind === 'dust') {
         ctx.globalAlpha = fade * 0.85
@@ -108,6 +122,8 @@ export function createRange(ctx, cam, assets, opts = {}) {
     setOptions: (o) => { options = { ...options, ...o } },
     setAim: (a) => { aim = a },
     aimPx: aimPxOf,
+    holdPoint: () => hold,
+    nearHold() { const a = aimPxOf(); return Math.hypot(a.px - hold.px, a.py - hold.py) <= HOLD_PX },
     clay: () => clay,
     simTime: () => simT,
     flying: () => !!clay && !resolved,
@@ -116,6 +132,12 @@ export function createRange(ctx, cam, assets, opts = {}) {
       if (clay && !resolved) return   // 날고 있는 클레이가 있으면 새로 던지지 않는다 (콜이 두 번 와도 한 번만)
       clay = launchClay({ dir, rand, speed: options.speed })
       simT = 0; lastMs = tMs; shots = 0; resolved = false
+      // 지붕에서 튀어나오는 순간이 보이게 흙먼지를 일으킨다
+      const roof = project(cam, ROOF)
+      for (let i = 0; i < 7; i++) {
+        const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, s = 20 + Math.random() * 50
+        particles.push({ kind: 'puff', color: '214,204,186', x: roof.px + (Math.random() - 0.5) * 60, y: roof.py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 10 + Math.random() * 10, grow: 40, life: 0.7 + Math.random() * 0.4, age: 0 })
+      }
     },
     tick(tMs) {
       const dt = lastMs === null ? 0 : Math.max(0, tMs - lastMs) / 1000

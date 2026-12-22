@@ -37,6 +37,7 @@ const link = phoneLink({
     const m = sanitizeMessage(raw)
     if (!m) return
     if (m.t === 'ping') link.send({ t: 'pong', id: m.id })
+    else if (m.t === 'state' && m.phase === 'aim') { gesture.reset(); go('aim') }   // 자세가 틀려 콜이 안 됐다: 다시 준비 동작
     else if (m.t === 'state' && m.phase === 'pull') go('pull', { result: null })
     else if (m.t === 'state' && m.phase === 'flying') go('flying', { shotsLeft: 2, result: null })
     else if (m.t === 'result') {

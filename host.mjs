@@ -1,5 +1,5 @@
 import qrcode from 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm'
-import { screenGeometry, anglesToScreen, createAimFilter } from './src/aim.mjs'
+import { screenGeometry, anglesToScreen, screenToAngles, createAimFilter } from './src/aim.mjs'
 import { createRange } from './src/range.mjs'
 import { hostLink } from './src/link.mjs'
 import { sanitizeMessage } from './src/protocol.mjs'
@@ -20,7 +20,7 @@ if (local) window.__range = range   // 개발용: 자동 점검 스크립트가 
 let sound = null
 
 // 설정
-const fields = { sW: 'widthM', sD: 'distanceM', sP: 'patternScale', sS: 'speed', sQ: 'pullDelay', sL: 'lead' }
+const fields = { sW: 'widthM', sD: 'distanceM', sP: 'patternScale', sS: 'speed', sQ: 'pullDelay', sL: 'lead', sH: 'holdCheck' }
 for (const [id, key] of Object.entries(fields)) {
   const el = $(id)
   if (el.type === 'checkbox') el.checked = settings[key]; else el.value = settings[key]
@@ -57,9 +57,17 @@ const link = hostLink({
   onMessage(id, raw) {
     const m = sanitizeMessage(raw)
     if (!m || id !== shooter) return
-    if (m.t === 'aim') range.setAim(anglesToScreen(aimFilter.feed(m, performance.now()), geo))
+    if (m.t === 'aim') {
+      // 영점은 트랩하우스 위에서 맞췄으니, 핸드폰 각도 0 = 홀드 포인트
+      const a = aimFilter.feed(m, performance.now()), h = screenToAngles(range.holdPoint(), geo)
+      range.setAim(anglesToScreen({ yaw: a.yaw + h.yaw, pitch: a.pitch + h.pitch }, geo))
+    }
     else if (m.t === 'calib') aimFilter.reset()
-    else if (m.t === 'ready' && !range.flying() && !pulling) {
+    else if (m.t === 'ready' && !range.flying() && !pulling && settings.holdCheck && !range.nearHold()) {
+      // 실제 사수처럼 트랩하우스 위에 총을 대야 콜이 된다
+      callout('트랩하우스 위에 대고 멈추세요', 'miss', 1600)
+      link.send(shooter, { t: 'state', phase: 'aim' })
+    } else if (m.t === 'ready' && !range.flying() && !pulling) {
       // 배우는 단계라 견착 뒤 준비할 틈을 준다. 대기 시간을 ±0.35초 흔들어 타이밍을 외워 미리 쏘지 못하게
       pulling = true
       callout('풀!', 'pull'); sound?.pull()

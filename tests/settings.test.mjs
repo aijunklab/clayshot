@@ -17,9 +17,14 @@ test('parseSettings survives corrupt JSON', async () => {
   assert.deepEqual(parseSettings('{oops'), DEFAULT_SETTINGS)
 })
 test('practice defaults are beginner friendly', () => {
-  assert.deepEqual({ ...DEFAULT_SETTINGS }, { widthM: 1.4, distanceM: 3.5, patternScale: 1.5, speed: 25, lead: false, pullDelay: 1.15 })
+  assert.deepEqual({ ...DEFAULT_SETTINGS }, { widthM: 1.4, distanceM: 3.5, patternScale: 1.5, speed: 25, lead: false, pullDelay: 1.15, holdCheck: true })
 })
 test('pull delay is clamped to 0..3 seconds', () => {
   assert.equal(sanitizeSettings({ pullDelay: 9 }).pullDelay, 3)
   assert.equal(sanitizeSettings({ pullDelay: 0 }).pullDelay, 0)
+})
+test('hold check is on by default and must be boolean', () => {
+  assert.equal(DEFAULT_SETTINGS.holdCheck, true)
+  assert.equal(sanitizeSettings({ holdCheck: false }).holdCheck, false)
+  assert.equal(sanitizeSettings({ holdCheck: 1 }).holdCheck, true)
 })

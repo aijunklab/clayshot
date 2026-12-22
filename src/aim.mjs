@@ -58,3 +58,8 @@ export function createAimFilter({ minCutoff = 1.0, beta = 2.0, dCutoff = 1.0 } =
     reset() { yaw = axis(); pitch = axis(); last = null },
   }
 }
+
+// 화면 위 한 점을 겨누는 각도 (anglesToScreen의 역): 영점을 트랩하우스 위에 맞출 때 쓴다
+export function screenToAngles({ u, v }, geo) {
+  return { yaw: Math.atan((u * geo.widthM) / 2 / geo.distanceM), pitch: Math.atan((v * geo.heightM) / 2 / geo.distanceM) }
+}
