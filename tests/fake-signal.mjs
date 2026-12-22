@@ -35,3 +35,23 @@ export function deadRtc() {
 }
 
 export const tick = () => new Promise((r) => setTimeout(r, 0))
+
+// 열렸다가 닫히는 가짜 연결 (핸드폰 화면 꺼짐). 채널을 밖에서 열고 닫을 수 있다
+export function controllableRtc() {
+  const made = []
+  const factory = () => {
+    const chans = {}
+    const pc = {
+      chans,
+      createDataChannel: (label) => (chans[label] = { label, readyState: 'connecting', sent: [], send(d) { this.sent.push(JSON.parse(d)) }, close() {} }),
+      createOffer: async () => ({ type: 'offer', sdp: 'o' }),
+      createAnswer: async () => ({ type: 'answer', sdp: 'a' }),
+      setLocalDescription: async () => {}, setRemoteDescription: async () => {}, addIceCandidate: async () => {}, close() {},
+      open() { for (const c of Object.values(chans)) { c.readyState = 'open'; c.onopen?.() } },
+      drop() { for (const c of Object.values(chans)) { c.readyState = 'closed'; c.onclose?.() } },
+    }
+    made.push(pc)
+    return pc
+  }
+  return { factory, made }
+}

@@ -23,13 +23,21 @@ export function phoneLink({ code, peerId, signal, rtc = rtcFactory, onMessage, o
   const pc = rtc()
   const ch = channelsOf(pc)
   const setMode = (m) => { if (mode !== m) { mode = m; onMode(m) } }
+  let relayOn = false
+  const useRelay = () => {
+    if (!relayOn) { relayOn = true; const seen = new Set(); offs.push(signal.watch(`${relay}/down`, (l) => newItems(seen, l, onMessage))) }
+    setMode('relay')
+  }
 
   for (const c of Object.values(ch)) c.onmessage = (e) => { const m = parse(e); if (m) onMessage(m) }
   ch.ctl.onopen = () => setMode('direct')
+  // 화면이 꺼지면 직접 연결이 끊긴다: 끊긴 채로 두면 총이 먹통이 되므로 바로 중계로 넘어간다
+  ch.ctl.onclose = () => useRelay()
   pc.onicecandidate = (e) => e.candidate && signal.push(`${me}/iceP`, e.candidate.toJSON())
 
   ;(async () => {
     await signal.remove(me)
+    await signal.remove(relay)   // 지난 접속의 중계 메시지가 다시 재생되지 않게
     const offer = await pc.createOffer()
     await pc.setLocalDescription(offer)
     await signal.write(`${me}/offer`, { type: offer.type, sdp: offer.sdp, at: Date.now() })
@@ -39,12 +47,7 @@ export function phoneLink({ code, peerId, signal, rtc = rtcFactory, onMessage, o
     offs.push(signal.watch(`${me}/iceH`, (l) => newItems(seenIce, l, (c) => pc.addIceCandidate(c).catch(() => {}))))
   })()
 
-  setTimer(() => {
-    if (mode === 'direct') return
-    const seen = new Set()
-    offs.push(signal.watch(`${relay}/down`, (l) => newItems(seen, l, onMessage)))
-    setMode('relay')
-  }, timeoutMs)
+  setTimer(() => { if (mode !== 'direct') useRelay() }, timeoutMs)
 
   return {
     send(msg) {
@@ -119,7 +122,8 @@ export function hostLink({ code, signal, rtc = rtcFactory, onPeer, onMessage }) 
     async close() {
       off()
       for (const p of peers.values()) { p.pcOffs.forEach((f) => f()); p.relayOffs.forEach((f) => f()); p.pc.close() }
-      await signal.remove(base)
+      // 방 자체는 규칙상 4시간 뒤에만 지울 수 있다(아무나 수업 중인 방을 지우지 못하게). 사수 데이터만 지운다
+      for (const id of peers.keys()) await Promise.all([signal.remove(`${base}/peers/${id}`), signal.remove(`${base}/relay/${id}`)])
     },
   }
 }

@@ -50,11 +50,16 @@ const link = phoneLink({
 function onOrientation(e) {
   if (e.alpha == null) return
   forward = forwardFromOrientation(e.alpha, e.beta, e.gamma)
+  if (state.phase === 'nosensor') go('calib')   // 첫 값이 늦게 오는 안드로이드: 늦게라도 오면 이어서 쓴다
   if (!center) return
   const now = performance.now()
   if (now - lastAimAt >= 33) { lastAimAt = now; link.send({ t: 'aim', ...aimAngles(forward, center) }) }
   if (state.phase === 'aim' && gesture.feed(forward, center, now) === 'ready') link.send({ t: 'ready' })
 }
+
+const keepAwake = () => navigator.wakeLock?.request('screen').catch(() => {})
+// 화면이 꺼졌다 켜지면 화면 켜짐 유지가 풀린다
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && keepAwake())
 
 async function turnOnSensor() {
   sound = createSound(); sound.unlock()
@@ -62,8 +67,8 @@ async function turnOnSensor() {
     if (typeof DeviceOrientationEvent?.requestPermission === 'function' && (await DeviceOrientationEvent.requestPermission()) !== 'granted') return go('nosensor')
   } catch { return go('nosensor') }
   addEventListener('deviceorientation', onOrientation)
-  navigator.wakeLock?.request('screen').catch(() => {})
-  setTimeout(() => go(forward ? 'calib' : 'nosensor'), 1000)
+  keepAwake()
+  setTimeout(() => go(forward ? 'calib' : 'nosensor'), 2000)
 }
 
 $('action').addEventListener('click', () => {

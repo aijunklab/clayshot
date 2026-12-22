@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createFakeSignal, deadRtc, tick } from './fake-signal.mjs'
+import { createFakeSignal, deadRtc, controllableRtc, tick } from './fake-signal.mjs'
 import { hostLink, phoneLink } from '../src/link.mjs'
 
 function manualTimer() {
@@ -54,11 +54,37 @@ test('rejoin keeps peer id', async () => {
   assert.deepEqual(peers, ['p1'])
 })
 
-test('host close removes the room', async () => {
+test('host close removes its peers but keeps the room marker (rules only let it expire)', async () => {
   const signal = createFakeSignal()
   const host = hostLink({ code: '123456', signal, rtc: deadRtc, onPeer() {}, onMessage() {} })
-  await tick()
-  assert.ok(signal.root.clayshot['123456'])
+  phoneLink({ code: '123456', peerId: 'p1', signal, rtc: deadRtc, onMessage() {}, onMode() {}, setTimer: () => 0 })
+  await tick(); await tick()
   await host.close()
-  assert.equal(signal.root.clayshot['123456'], undefined)
+  const room = signal.root.clayshot['123456']
+  assert.equal(room.peers?.p1, undefined)
+  assert.equal(room.relay?.p1, undefined)
+})
+
+test('phone falls back to relay when an open direct link drops (screen off)', async () => {
+  const signal = createFakeSignal()
+  const phoneRtc = controllableRtc()
+  const got = [], modes = []
+  hostLink({ code: '123456', signal, rtc: deadRtc, onPeer() {}, onMessage: (id, m) => got.push(m) })
+  const phone = phoneLink({ code: '123456', peerId: 'p1', signal, rtc: phoneRtc.factory, onMessage() {}, onMode: (m) => modes.push(m), setTimer: () => 0 })
+  await tick()
+  phoneRtc.made[0].open()
+  phoneRtc.made[0].drop()
+  phone.send({ t: 'fire', seq: 2 }); await tick()
+  assert.deepEqual(modes, ['direct', 'relay'])
+  assert.deepEqual(got, [{ t: 'fire', seq: 2 }])
+})
+
+test('rejoining phone does not replay old relay messages', async () => {
+  const signal = createFakeSignal(), clock = manualTimer()
+  await signal.push('clayshot/123456/relay/p1/down', { t: 'state', phase: 'flying' })
+  const got = []
+  hostLink({ code: '123456', signal, rtc: deadRtc, onPeer() {}, onMessage() {} })
+  phoneLink({ code: '123456', peerId: 'p1', signal, rtc: deadRtc, onMessage: (m) => got.push(m), onMode() {}, setTimer: clock.setTimer })
+  await tick(); await tick(); clock.fire(); await tick()
+  assert.deepEqual(got, [])
 })

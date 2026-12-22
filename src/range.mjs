@@ -100,6 +100,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
     flying: () => !!clay && !resolved,
     onResolve: (cb) => resolveCbs.push(cb),
     launch(dir, rand = Math.random, tMs = lastMs ?? 0) {
+      if (clay && !resolved) return   // 날고 있는 클레이가 있으면 새로 던지지 않는다 (콜이 두 번 와도 한 번만)
       clay = launchClay({ dir, rand, speed: options.speed })
       simT = 0; lastMs = tMs; shots = 0; resolved = false
     },

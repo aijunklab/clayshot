@@ -4,12 +4,13 @@ import { createRange } from './src/range.mjs'
 import { hostLink } from './src/link.mjs'
 import { sanitizeMessage } from './src/protocol.mjs'
 import { createSound } from './src/sound.mjs'
+import { parseSettings, sanitizeSettings } from './src/settings.mjs'
 
 const $ = (id) => document.getElementById(id)
 const local = new URLSearchParams(location.search).has('local')
 const code = String(Math.floor(100000 + Math.random() * 900000))
 const SETTINGS = 'clayshot-settings'
-const settings = { widthM: 1.4, distanceM: 3.5, patternScale: 1, speed: 30, lead: true, ...JSON.parse(localStorage.getItem(SETTINGS) || '{}') }
+let settings = parseSettings(localStorage.getItem(SETTINGS))
 
 const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src })
 const [cams, bg, low, mid, high] = await Promise.all([fetch('assets/cams.json').then((r) => r.json()), load('assets/range-3.jpg'), load('assets/clay-low.png'), load('assets/clay-mid.png'), load('assets/clay-high.png')])
@@ -24,7 +25,8 @@ for (const [id, key] of Object.entries(fields)) {
   const el = $(id)
   if (el.type === 'checkbox') el.checked = settings[key]; else el.value = settings[key]
   el.addEventListener('change', () => {
-    settings[key] = el.type === 'checkbox' ? el.checked : Number(el.value)
+    settings = sanitizeSettings({ ...settings, [key]: el.type === 'checkbox' ? el.checked : Number(el.value) })
+    if (el.type !== 'checkbox') el.value = settings[key]
     localStorage.setItem(SETTINGS, JSON.stringify(settings))
     geo = screenGeometry(settings); range.setOptions(settings)
   })
@@ -45,7 +47,6 @@ $('start').addEventListener('click', () => {
 })
 
 const signal = local ? (await import('./src/signal-local.mjs')).createLocalSignal() : (await import('./src/signal-firebase.mjs')).createFirebaseSignal()
-signal.removeOnDisconnect(`clayshot/${code}`)
 
 let shooter = null, pingId = 0, pingSent = new Map(), rtts = [], hits = 0, shotClays = 0, results = []
 const link = hostLink({
@@ -58,6 +59,7 @@ const link = hostLink({
     else if (m.t === 'ready' && !range.flying()) {
       // 실제 트랩은 콜 직후 기계가 바로 던진다: 사람이 타이밍을 외우지 못하게 0~0.3초만 흔든다
       setTimeout(() => {
+        if (range.flying()) return
         range.launch(['left', 'center', 'right'][Math.floor(Math.random() * 3)], Math.random, performance.now())
         link.send(shooter, { t: 'state', phase: 'flying' })
       }, Math.random() * 300)

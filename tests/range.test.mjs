@@ -100,3 +100,13 @@ test('every effect is drawn at finite coordinates', () => {
   const arcs = ctx.calls.filter((c) => c[0] === 'arc')
   assert.ok(arcs.length > 0 && arcs.every((c) => c.slice(1, 4).every(Number.isFinite)))
 })
+
+test('a second launch while a clay is flying is ignored', () => {
+  const r = createRange(fakeCtx(), cam, assets)
+  r.launch('center', half, 0)
+  r.tick(300); r.setAim({ u: -0.9, v: -0.9 }); r.fire()
+  const first = r.clay()
+  r.launch('left', half, 300)
+  assert.equal(r.clay(), first)
+  assert.equal(r.fire().final, true)   // 두 번째 발이 그대로 마지막 발
+})

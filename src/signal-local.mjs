@@ -20,6 +20,5 @@ export function createLocalSignal() {
     push: async (p, v) => setAt(`${p}/${Date.now().toString(36)}${(n++).toString(36).padStart(4, '0')}${Math.random().toString(36).slice(2, 5)}`, v),
     remove: async (p) => setAt(p, null),
     watch(path, cb) { const s = { path, cb }; subs.push(s); cb(get(load(), path) ?? null); return () => subs.splice(subs.indexOf(s), 1) },
-    removeOnDisconnect() {},
   }
 }

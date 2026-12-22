@@ -44,3 +44,8 @@ test('aimAngles pitch up is positive', () => {
   const f = forwardFromOrientation(30, 15, 0)
   assert.ok(Math.abs(aimAngles(f, c).pitch - 10 * Math.PI / 180) < 1e-6)
 })
+test('pitch past 90 degrees stays at the top edge instead of wrapping', () => {
+  const geo = screenGeometry({ widthM: 1.4, distanceM: 3.5 })
+  assert.ok(anglesToScreen({ yaw: 0, pitch: 95 * Math.PI / 180 }, geo).v > 1)
+  assert.ok(anglesToScreen({ yaw: -100 * Math.PI / 180, pitch: 0 }, geo).u < -1)
+})

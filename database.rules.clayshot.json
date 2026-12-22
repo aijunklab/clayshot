@@ -50,16 +50,63 @@
     "clayshot": {
       "$code": {
         ".read": "$code.matches(/^[0-9]{6}$/)",
-        ".write": "$code.matches(/^[0-9]{6}$/)",
+        ".write": "$code.matches(/^[0-9]{6}$/) && !newData.exists() && data.child('host/at').val() < now - 14400000",
+        "host": {
+          ".write": "$code.matches(/^[0-9]{6}$/) && !data.exists()",
+          ".validate": "newData.child('at').isNumber()"
+        },
         "peers": {
           "$p": {
-            ".validate": "$p.length <= 24"
+            ".write": "$code.matches(/^[0-9]{6}$/) && $p.length <= 24 && root.child('clayshot/' + $code + '/host').exists()",
+            "offer": {
+              ".validate": "newData.child('sdp').isString() && newData.child('sdp').val().length < 12000 && newData.child('at').isNumber()"
+            },
+            "answer": {
+              ".validate": "newData.child('sdp').isString() && newData.child('sdp').val().length < 12000"
+            },
+            "iceH": {
+              "$k": {
+                ".validate": "newData.child('candidate').isString() && newData.child('candidate').val().length < 600"
+              }
+            },
+            "iceP": {
+              "$k": {
+                ".validate": "newData.child('candidate').isString() && newData.child('candidate').val().length < 600"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         },
         "relay": {
           "$p": {
-            ".validate": "$p.length <= 24"
+            ".write": "$code.matches(/^[0-9]{6}$/) && $p.length <= 24 && root.child('clayshot/' + $code + '/host').exists()",
+            "up": {
+              "aim": {
+                ".validate": "newData.child('yaw').isNumber() && newData.child('pitch').isNumber()"
+              },
+              "ev": {
+                "$k": {
+                  ".validate": "newData.child('t').isString() && newData.child('t').val().length < 8"
+                }
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "down": {
+              "$k": {
+                ".validate": "newData.child('t').isString() && newData.child('t').val().length < 8"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
           }
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }

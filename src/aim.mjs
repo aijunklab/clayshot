@@ -20,7 +20,12 @@ export function screenGeometry({ widthM, distanceM, aspect = 16 / 9 }) {
 }
 
 // 화면 끝을 겨누면 조준점도 화면 끝: 실제 시선 기하 그대로
-export function anglesToScreen({ yaw, pitch }, geo) {
+// 90°를 넘기면 tan 부호가 뒤집혀 조준점이 반대편으로 튄다 (귀 옆에 세우는 준비 동작 중에 생김)
+const LIMIT = Math.PI / 2 - 0.01
+const limit = (x) => Math.max(-LIMIT, Math.min(LIMIT, x))
+
+export function anglesToScreen({ yaw: y0, pitch: p0 }, geo) {
+  const yaw = limit(y0), pitch = limit(p0)
   const u = (geo.distanceM * Math.tan(yaw)) / (geo.widthM / 2)
   const v = (geo.distanceM * Math.tan(pitch)) / (geo.heightM / 2)
   return { u, v, inside: Math.abs(u) <= 1 && Math.abs(v) <= 1 }

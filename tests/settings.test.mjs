@@ -1,0 +1,18 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { sanitizeSettings, DEFAULT_SETTINGS } from '../src/settings.mjs'
+
+test('empty or zero width falls back to default', () => {
+  assert.equal(sanitizeSettings({ widthM: 0 }).widthM, DEFAULT_SETTINGS.widthM)
+  assert.equal(sanitizeSettings({ widthM: NaN }).widthM, DEFAULT_SETTINGS.widthM)
+})
+test('values are clamped to their ranges', () => {
+  const s = sanitizeSettings({ widthM: 50, distanceM: 0.2, patternScale: 9, speed: 5 })
+  assert.deepEqual([s.widthM, s.distanceM, s.patternScale, s.speed], [10, 1, 2, 20])
+})
+test('lead must be boolean', () => assert.equal(sanitizeSettings({ lead: 'no' }).lead, true))
+test('garbage input gives defaults', () => assert.deepEqual(sanitizeSettings('x'), DEFAULT_SETTINGS))
+test('parseSettings survives corrupt JSON', async () => {
+  const { parseSettings } = await import('../src/settings.mjs')
+  assert.deepEqual(parseSettings('{oops'), DEFAULT_SETTINGS)
+})
