@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sanitizeSettings, DEFAULT_SETTINGS } from '../src/settings.mjs'
+import { sanitizeSettings, DEFAULT_SETTINGS, LEVELS, withLevel } from '../src/settings.mjs'
 
 test('empty or zero width falls back to default', () => {
   assert.equal(sanitizeSettings({ widthM: 0 }).widthM, DEFAULT_SETTINGS.widthM)
@@ -16,8 +16,11 @@ test('parseSettings survives corrupt JSON', async () => {
   const { parseSettings } = await import('../src/settings.mjs')
   assert.deepEqual(parseSettings('{oops'), DEFAULT_SETTINGS)
 })
-test('practice defaults are beginner friendly', () => {
-  assert.deepEqual({ ...DEFAULT_SETTINGS }, { widthM: 1.4, distanceM: 3.5, patternScale: 1.5, speed: 25, lead: false, pullDelay: 1.15, holdCheck: true, zeroOnly: false })
+test('default is the normal practice level', () => {
+  assert.equal(DEFAULT_SETTINGS.level, 'normal')
+  assert.deepEqual(
+    [DEFAULT_SETTINGS.speed, DEFAULT_SETTINGS.patternScale, DEFAULT_SETTINGS.lead, DEFAULT_SETTINGS.hitBox],
+    [LEVELS.normal.speed, LEVELS.normal.patternScale, LEVELS.normal.lead, LEVELS.normal.hitBox])
 })
 test('pull delay is clamped to 0..3 seconds', () => {
   assert.equal(sanitizeSettings({ pullDelay: 9 }).pullDelay, 3)
@@ -33,3 +36,15 @@ test('zero-only mode is off by default and must be boolean', () => {
   assert.equal(sanitizeSettings({ zeroOnly: true }).zeroOnly, true)
   assert.equal(sanitizeSettings({ zeroOnly: 'y' }).zeroOnly, false)
 })
+test('levels get harder: faster, smaller hit area, lead only on hard', () => {
+  const [e, n, h] = ['easy', 'normal', 'hard'].map((k) => LEVELS[k])
+  assert.ok(e.speed < n.speed && n.speed < h.speed)
+  assert.ok(e.patternScale > n.patternScale && n.patternScale > h.patternScale)
+  assert.ok(e.hitBox > n.hitBox && n.hitBox > h.hitBox && h.hitBox === 0)
+  assert.deepEqual([e.lead, n.lead, h.lead], [false, false, true])
+})
+test('withLevel applies a level and keeps the room setup', () => {
+  const s = withLevel({ ...DEFAULT_SETTINGS, widthM: 2.2 }, 'hard')
+  assert.deepEqual([s.level, s.speed, s.lead, s.widthM], ['hard', LEVELS.hard.speed, true, 2.2])
+})
+test('unknown level falls back to normal', () => assert.equal(sanitizeSettings({ level: 'insane' }).level, 'normal'))

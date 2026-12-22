@@ -1,6 +1,14 @@
 // 큰 화면 설정. localStorage와 입력칸에서 오는 값이라 범위를 벗어나면 기본값·경계값으로 돌린다
-// 처음 배우는 학생 기준 연습 기본값 (시험판 1차 피드백: 너무 어렵다)
-export const DEFAULT_SETTINGS = Object.freeze({ widthM: 1.4, distanceM: 3.5, patternScale: 1.5, speed: 25, lead: false, pullDelay: 1.15, holdCheck: true, zeroOnly: false })
+// 연습 난이도: 선생님은 숫자 대신 이 셋 중에서 고른다. hitBox = 크게 그린 클레이 중 명중으로 쳐 주는 비율(0이면 실제 크기)
+export const LEVELS = Object.freeze({
+  easy: { label: '쉬움', speed: 22, patternScale: 1.8, lead: false, hitBox: 1 },
+  normal: { label: '보통', speed: 27, patternScale: 1.3, lead: false, hitBox: 0.45 },
+  hard: { label: '어려움', speed: 32, patternScale: 1, lead: true, hitBox: 0 },
+})
+const levelValues = (k) => { const { label, ...v } = LEVELS[k]; return v }
+export const withLevel = (s, level) => ({ ...s, level, ...levelValues(level) })
+
+export const DEFAULT_SETTINGS = Object.freeze(withLevel({ widthM: 1.4, distanceM: 3.5, pullDelay: 1.15, holdCheck: true, zeroOnly: false }, 'normal'))
 const RANGES = { widthM: [0.5, 10], distanceM: [1, 20], patternScale: [0.5, 2], speed: [20, 35], pullDelay: [0, 3] }
 
 export function sanitizeSettings(raw) {
@@ -11,6 +19,8 @@ export function sanitizeSettings(raw) {
     if (typeof v === 'number' && Number.isFinite(v) && (v > 0 || (k === 'pullDelay' && v === 0))) s[k] = Math.min(hi, Math.max(lo, v))
   }
   if (typeof raw.lead === 'boolean') s.lead = raw.lead
+  if (typeof raw.hitBox === 'number' && raw.hitBox >= 0 && raw.hitBox <= 1) s.hitBox = raw.hitBox
+  if (Object.hasOwn(LEVELS, raw.level)) s.level = raw.level
   if (typeof raw.holdCheck === 'boolean') s.holdCheck = raw.holdCheck
   if (typeof raw.zeroOnly === 'boolean') s.zeroOnly = raw.zeroOnly
   return s

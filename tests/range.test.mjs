@@ -125,7 +125,7 @@ test('every shot leaves a pellet ring sized like the real pattern', () => {
 })
 
 test('without lead, a ring touching the drawn clay counts as a hit (what you see is what you hit)', () => {
-  const r = createRange(fakeCtx(), cam, assets, { lead: false, patternScale: 1 })
+  const r = createRange(fakeCtx(), cam, assets, { lead: false, patternScale: 1, hitBox: 1 })
   r.launch('center', half, 0)
   r.tick(400)
   const p = project(cam, clayAt(r.clay(), r.simTime()).pos)
@@ -149,7 +149,7 @@ test('clay is gone once it flies past 50 m (out of shot range)', () => {
 
 test('a normal hit throws more than a handful of shards', () => {
   const ctx = fakeCtx()
-  const r = createRange(ctx, cam, assets, { lead: false })
+  const r = createRange(ctx, cam, assets, { lead: false, hitBox: 1 })
   r.launch('center', half, 0); r.tick(400)
   const p = project(cam, clayAt(r.clay(), r.simTime()).pos)
   const R = Math.max(50, (cam.lensMm / cam.sensorMm) * 1920 * 0.11 * 20 / p.depth) * 0.6
@@ -191,4 +191,13 @@ test('zero view hides the crosshair and shows target and impacts', () => {
   assert.ok(ctx.calls.some((c) => c[0] === 'arc' && c[1] === 520 && c[2] === 310), 'impact')
   r.setZeroView(null); ctx.calls.length = 0; r.tick(32)
   assert.ok(ctx.calls.some((c) => c[0] === 'arc' && c[3] === 34), 'crosshair back')
+})
+
+test('hitBox 0 judges by the real clay size even without lead', () => {
+  const r = createRange(fakeCtx(), cam, assets, { lead: false, patternScale: 1, hitBox: 0 })
+  r.launch('center', half, 0); r.tick(400)
+  const p = project(cam, clayAt(r.clay(), r.simTime()).pos)
+  const off = 0.45 * Math.max(50, (cam.lensMm / cam.sensorMm) * 1920 * 0.11 * 20 / p.depth) * 1.2
+  r.setAim({ u: (p.px + off) / 960 - 1, v: 1 - p.py / 540 })
+  assert.equal(r.fire().hit, false)
 })

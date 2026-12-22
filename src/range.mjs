@@ -15,7 +15,7 @@ const SLOWMO = { ms: 200, rate: 0.25 }
 export function createRange(ctx, cam, assets, opts = {}) {
   const [W, H] = cam.resolution
   const f = (cam.lensMm / cam.sensorMm) * W
-  let options = { lead: true, patternScale: 1, speed: 30, ...opts }
+  let options = { lead: true, patternScale: 1, speed: 30, hitBox: 0, ...opts }
   let clay = null, simT = 0, lastMs = null, shots = 0, resolved = true, slowUntil = 0
   let aim = { u: 0, v: 0 }
   let particles = []
@@ -180,11 +180,11 @@ export function createRange(ctx, cam, assets, opts = {}) {
       shots++
       let r = judgeShot({ clay, tSec: simT, ray: rayFromScreen(cam, aim.u, aim.v), patternScale: options.patternScale, lead: options.lead })
       // 리드를 끈 연습에선 보이는 대로 맞는다: 크게 그린 클레이에 산탄 원이 닿으면 명중
-      if (!options.lead && !r.hit && r.patternR > 0) {
+      if (options.hitBox > 0 && !options.lead && !r.hit && r.patternR > 0) {
         const p = project(cam, clayAt(clay, simT).pos), a = aimPxOf()
         if (p) {
           const R = drawnSize(p) / 2, d = Math.hypot(a.px - p.px, a.py - p.py)
-          if (d <= R + (f * r.patternR) / r.dist) r = { ...r, hit: true, smoke: d <= 0.2 * R, missM: 0 }
+          if (d <= R * options.hitBox + (f * r.patternR) / r.dist) r = { ...r, hit: true, smoke: d <= 0.2 * R * options.hitBox, missM: 0 }
         }
       }
       const out = { ...r, final: r.hit || shots >= 2 }

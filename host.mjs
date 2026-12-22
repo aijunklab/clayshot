@@ -4,7 +4,7 @@ import { createRange } from './src/range.mjs'
 import { hostLink } from './src/link.mjs'
 import { sanitizeMessage } from './src/protocol.mjs'
 import { createSound } from './src/sound.mjs'
-import { parseSettings, sanitizeSettings } from './src/settings.mjs'
+import { parseSettings, sanitizeSettings, withLevel, LEVELS } from './src/settings.mjs'
 import { fitZero, applyZero, zeroTargets, onScreenCm } from './src/zero.mjs'
 
 const $ = (id) => document.getElementById(id)
@@ -21,7 +21,19 @@ if (local) window.__range = range   // 개발용: 자동 점검 스크립트가 
 let sound = null
 
 // 설정
-const fields = { sW: 'widthM', sD: 'distanceM', sP: 'patternScale', sS: 'speed', sQ: 'pullDelay', sL: 'lead', sH: 'holdCheck', sZ: 'zeroOnly' }
+const fields = { sW: 'widthM', sD: 'distanceM', sQ: 'pullDelay', sH: 'holdCheck', sZ: 'zeroOnly' }
+// 연습 난이도: 첫 화면 버튼, 왼쪽 위 이름표(눌러서 다음 단계), 키보드 1·2·3. 첫 화면이 닫힌 뒤에도 바꿀 수 있게
+const LEVEL_KEYS = Object.keys(LEVELS)
+function setLevel(level) {
+  settings = withLevel(settings, level)
+  localStorage.setItem(SETTINGS, JSON.stringify(settings)); range.setOptions(settings)
+  $('tagLevel').textContent = LEVELS[level].label
+  for (const b of $('levels').children) b.setAttribute('aria-checked', String(b.dataset.level === level))
+}
+$('levels').addEventListener('click', (e) => e.target.dataset.level && setLevel(e.target.dataset.level))
+$('tag').addEventListener('click', () => setLevel(LEVEL_KEYS[(LEVEL_KEYS.indexOf(settings.level) + 1) % 3]))
+addEventListener('keydown', (e) => { const i = '123'.indexOf(e.key); if (i >= 0) setLevel(LEVEL_KEYS[i]) })
+setLevel(settings.level)
 for (const [id, key] of Object.entries(fields)) {
   const el = $(id)
   if (el.type === 'checkbox') el.checked = settings[key]; else el.value = settings[key]
