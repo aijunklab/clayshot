@@ -2,7 +2,7 @@
 // 연습 난이도: 선생님은 숫자 대신 이 셋 중에서 고른다. hitBox = 크게 그린 클레이 중 명중으로 쳐 주는 비율(0이면 실제 크기)
 export const LEVELS = Object.freeze({
   easy: { label: '쉬움', speed: 22, patternScale: 1.8, lead: false, hitBox: 1 },
-  normal: { label: '보통', speed: 27, patternScale: 1.3, lead: false, hitBox: 0.45 },
+  normal: { label: '보통', speed: 28, patternScale: 1.2, lead: false, hitBox: 0.3 },   // 12-22 교사 시험: 0.45는 살짝 쉬움
   hard: { label: '어려움', speed: 32, patternScale: 1, lead: true, hitBox: 0 },
 })
 const levelValues = (k) => { const { label, ...v } = LEVELS[k]; return v }
