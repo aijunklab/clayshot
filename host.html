@@ -107,6 +107,7 @@
   .pills { position: absolute; top: 2.2cqw; left: 2.2cqw; display: flex; gap: .6cqw; }
   .pills .pill { position: static; }
   .pill.e { background: rgba(20,20,20,.55); color: #fff; font-size: 1.1cqw; }
+  .pill.room { display: flex; align-items: center; font-weight: 500; } .pill.room b { font-family: var(--num); letter-spacing: .08em; margin-left: .4cqw; }
   .stage[data-s="game"] .game .pills { pointer-events: auto; }
 
   /* ---------- 조 결과 ---------- */
@@ -327,7 +328,7 @@
 
   <section class="game" aria-label="사격">
     <img class="gun" src="assets/gun.png" alt="">
-    <div class="pills"><div class="pill l" id="pillMode"></div><button class="pill e" type="button" id="endBtn">여기서 끝내기</button></div>
+    <div class="pills"><div class="pill l" id="pillMode"></div><button class="pill e" type="button" id="endBtn">여기서 끝내기</button><div class="pill e room" id="pillRoom"></div></div>
     <div class="pill r" id="pillTurn"></div>
     <div class="card" id="card"></div>
   </section>

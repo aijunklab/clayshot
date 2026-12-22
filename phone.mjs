@@ -9,7 +9,11 @@ import { chartSvg } from './src/growth.mjs'
 const $ = (id) => document.getElementById(id)
 const code = location.hash.slice(1)
 const local = new URLSearchParams(location.search).has('local')
-const peerId = sessionStorage.peerId ||= Math.random().toString(36).slice(2, 12)
+// 창을 닫았다 다시 열어도 큰 화면이 같은 학생으로 알아보게 기기에 기억한다(탭마다 따로면 '이미 고른 이름'이 되어 못 들어온다)
+// 개발용 ?local은 한 브라우저에 가짜 폰 여러 개라 탭마다 따로
+const idStore = local ? sessionStorage : localStorage
+const peerId = idStore.getItem('clayshot-peer') || Math.random().toString(36).slice(2, 12)
+try { idStore.setItem('clayshot-peer', peerId) } catch {}
 
 const state = { phase: 'connect', shotsLeft: 2, result: null, seat: null, roster: null }
 const SEATED = ['calib', 'zero', 'aim', 'pull', 'flying', 'result']

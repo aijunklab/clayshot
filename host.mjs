@@ -293,6 +293,8 @@ function enterLobby() {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`
   $('qr').innerHTML = `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="핸드폰 접속 QR"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#111"/></svg>`
   $('code').textContent = code
+  // 사격 중에 폰 창이 닫힌 학생이 다시 들어올 수 있게 게임 화면에도 방 번호를 둔다
+  $('pillRoom').replaceChildren(`폰 다시 들어오기 ${new URL('p', location.href).href.replace(/^https?:\/\//, '')} 방`, Object.assign(document.createElement('b'), { textContent: code }))
   $('codeHelp').textContent = `QR이 안 찍히면 ${new URL('p', location.href).href.replace(/^https?:\/\//, '')} 에 들어가 이 숫자를 넣어요`
   $('modeNote').textContent = `${clsLabel}, ${modeLabel(settings)} 모드`
   link = hostLink({ code, signal, onPeer: (id) => { const st = session.studentOf(id); if (!st) return sendRoster(id); rejoined(st.id); sendSeat(id) }, onMessage })
