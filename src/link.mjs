@@ -25,11 +25,9 @@ export function phoneLink({ code, peerId, signal, rtc = rtcFactory, onMessage, o
   // 연결이 잡히기 전에 누른 버튼(영점·콜·발사)은 버리지 않고 연결되는 순간 보낸다
   const pending = []
   const setMode = (m) => { if (mode !== m) { mode = m; onMode(m); pending.splice(0).forEach((msg) => api.send(msg)) } }
-  let relayOn = false
-  const useRelay = () => {
-    if (!relayOn) { relayOn = true; const seen = new Set(); offs.push(signal.watch(`${relay}/down`, (l) => newItems(seen, l, onMessage))) }
-    setMode('relay')
-  }
+  // 큰 화면은 직접 연결이 열리기 전엔 중계로 보낸다(접속하자마자 보내는 명단 등). 그래서 중계 수신은 처음부터 켜 둔다
+  const listenRelay = () => { const seen = new Set(); offs.push(signal.watch(`${relay}/down`, (l) => newItems(seen, l, onMessage))) }
+  const useRelay = () => setMode('relay')
 
   for (const c of Object.values(ch)) c.onmessage = (e) => { const m = parse(e); if (m) onMessage(m) }
   ch.ctl.onopen = () => setMode('direct')
@@ -40,6 +38,7 @@ export function phoneLink({ code, peerId, signal, rtc = rtcFactory, onMessage, o
   ;(async () => {
     await signal.remove(me)
     await signal.remove(relay)   // 지난 접속의 중계 메시지가 다시 재생되지 않게
+    listenRelay()
     const offer = await pc.createOffer()
     await pc.setLocalDescription(offer)
     await signal.write(`${me}/offer`, { type: offer.type, sdp: offer.sdp, at: Date.now() })

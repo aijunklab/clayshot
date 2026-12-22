@@ -18,6 +18,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
   let options = { lead: true, patternScale: 1, speed: 30, hitBox: 0, ...opts }
   let clay = null, simT = 0, lastMs = null, shots = 0, resolved = true, slowUntil = 0
   let aim = { u: 0, v: 0 }
+  let showAim = true
   let particles = []
   const resolveCbs = []
 
@@ -120,7 +121,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
       }
     }
     ctx.globalAlpha = 1
-    if (zeroView) return   // 영점사격 중에는 조준점을 숨긴다: 화면을 보고 맞추면 영점이 안 된다
+    if (zeroView || !showAim) return   // 영점사격 중에는 조준점을 숨긴다: 화면을 보고 맞추면 영점이 안 된다
     // 조준 표시: 원(= 산탄이 퍼지는 범위) + 바깥 눈금 4개 + 가운데 점. 멀리서도 보이게 검은 테두리를 먼저 깐다
     const { px, py } = aimPxOf(), R = reticleRadius()
     const shape = () => {
@@ -144,6 +145,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
 
   return {
     reticleRadius,
+    setShowAim: (b) => { showAim = b },
     setOptions: (o) => { options = { ...options, ...o } },
     setAim: (a) => { aim = a },
     aimPx: aimPxOf,

@@ -210,3 +210,12 @@ test('조준 원은 산탄 범위만큼: 쉬울수록 크고 너무 작아지지
   r.setOptions({ patternScale: 0.01 })
   assert.equal(r.reticleRadius(), 28)
 })
+
+test('사수가 없을 땐 조준 표시를 숨긴다', () => {
+  const ctx = fakeCtx()
+  const r = createRange(ctx, cam, assets)
+  r.setShowAim(false); ctx.calls.length = 0; r.tick(16)
+  assert.ok(!ctx.calls.some((c) => c[0] === 'arc' && c[3] === r.reticleRadius()))
+  r.setShowAim(true); ctx.calls.length = 0; r.tick(32)
+  assert.ok(ctx.calls.some((c) => c[0] === 'arc' && c[3] === r.reticleRadius()))
+})

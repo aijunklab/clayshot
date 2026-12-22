@@ -63,7 +63,7 @@ const makeLink = () => phoneLink({
       if (m.hit) navigator.vibrate?.([30, 40, 80])
       go('result', { result: m })
       clearTimeout(resultTimer)
-      resultTimer = setTimeout(() => { gesture.reset(); go('aim') }, 1500)
+      resultTimer = setTimeout(() => go('wait'), 1500)   // 다음 차례는 큰 화면이 'aim'으로 알려 준다
     }
   },
 })

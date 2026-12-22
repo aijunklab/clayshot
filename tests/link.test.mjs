@@ -98,3 +98,12 @@ test('control messages sent before the link is up are delivered once it is', asy
   await tick(); await tick(); clock.fire(); await tick()
   assert.deepEqual(got, [{ t: 'calib' }, { t: 'ready' }])   // 지난 조준값은 의미 없어 버린다
 })
+
+test('host message sent right on join reaches the phone even before any link is up', async () => {
+  const signal = createFakeSignal(), clock = manualTimer()
+  const got = []
+  const host = hostLink({ code: '123456', signal, rtc: deadRtc, onPeer: (id) => host.send(id, { t: 'pick', id: '2-3-1' }), onMessage() {} })
+  phoneLink({ code: '123456', peerId: 'p1', signal, rtc: deadRtc, onMessage: (m) => got.push(m), onMode() {}, setTimer: clock.setTimer })
+  await tick(); await tick(); await tick()
+  assert.deepEqual(got, [{ t: 'pick', id: '2-3-1' }])
+})
