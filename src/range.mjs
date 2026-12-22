@@ -1,0 +1,137 @@
+// 큰 화면 사격장: 렌더 배경 위에 클레이·조준점·깨짐 효과를 그린다. 캔버스 좌표는 렌더 해상도(1920×1080) 그대로
+import { clayAt, project, rayFromScreen, judgeShot, launchClay } from './trap.mjs'
+import { clampToScreen } from './aim.mjs'
+
+const CLAY_D = 0.11
+const SHOW_SCALE = 7          // 교사가 승인한 시안 크기(가까이서 화면 폭 약 3%)에 맞춘 배율. 판정과는 무관
+const MIN_PX = 30             // 멀어져도 이보다 작게 그리면 뒷줄에서 찾을 수 없다
+const SLOWMO = { ms: 200, rate: 0.25 }
+
+export function createRange(ctx, cam, assets, opts = {}) {
+  const [W, H] = cam.resolution
+  const f = (cam.lensMm / cam.sensorMm) * W
+  let options = { lead: true, patternScale: 1, speed: 30, ...opts }
+  let clay = null, simT = 0, lastMs = null, shots = 0, resolved = true, slowUntil = 0
+  let aim = { u: 0, v: 0 }
+  let particles = []
+  const resolveCbs = []
+
+  const resolve = (r) => { resolved = true; resolveCbs.forEach((cb) => cb(r)) }
+
+  function burst(px, py, sizePx, smoke) {
+    const n = smoke ? 140 : 45
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = (smoke ? 60 : 30) + Math.random() * (smoke ? 220 : 120)
+      particles.push({ kind: 'dust', x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, r: 1 + Math.random() * sizePx * 0.12, life: 0.9 + Math.random() * 0.8, age: 0 })
+    }
+    // 터지는 순간의 섬광과 뭉게뭉게 퍼지는 가루 구름: 점만 흩어지면 맞은 맛이 안 난다
+    particles.push({ kind: 'flash', x: px, y: py, vx: 0, vy: 0, r: sizePx * (smoke ? 1.6 : 1.1), life: 0.12, age: 0 })
+    for (let i = 0, m = smoke ? 12 : 6; i < m; i++) {
+      const a = Math.random() * Math.PI * 2, s = 15 + Math.random() * 60
+      particles.push({ kind: 'puff', x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: sizePx * (0.35 + Math.random() * 0.35), grow: sizePx * (smoke ? 2.6 : 1.6), life: 1.1 + Math.random() * 0.7, age: 0 })
+    }
+    if (smoke) return
+    for (let i = 0; i < 3; i++) {
+      const a = -Math.PI / 2 + (i - 1) * 0.9 + (Math.random() - 0.5) * 0.4
+      particles.push({ kind: 'shard', x: px, y: py, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, rot: 0, vr: (Math.random() - 0.5) * 14, w: sizePx * 0.55, piece: i, life: 1.6, age: 0 })
+    }
+  }
+
+  function spriteFor(pos) {
+    const el = Math.atan2(pos[2] - cam.pos[2], Math.hypot(pos[0] - cam.pos[0], pos[1] - cam.pos[1]))
+    return el > 0.07 ? assets.clay.low : el < -0.07 ? assets.clay.high : assets.clay.mid
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H)
+    ctx.drawImage(assets.bg, 0, 0, W, H)
+    if (clay && !resolved) {
+      const { pos, alive } = clayAt(clay, simT)
+      const p = alive && project(cam, pos)
+      if (p) {
+        const size = Math.max(MIN_PX, (f * CLAY_D * SHOW_SCALE) / p.depth) * 1.2
+        ctx.save()
+        ctx.filter = 'drop-shadow(0 0 2px rgba(255,255,255,.95)) drop-shadow(0 0 6px rgba(255,255,255,.55))'
+        ctx.drawImage(spriteFor(pos), p.px - size / 2, p.py - size / 2, size, size)
+        ctx.restore()
+      }
+    }
+    for (const q of particles) {
+      const fade = Math.max(0, 1 - q.age / q.life)
+      if (q.kind === 'flash') {
+        const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r)
+        g.addColorStop(0, `rgba(255,255,240,${fade})`); g.addColorStop(0.5, `rgba(255,170,90,${fade * 0.7})`); g.addColorStop(1, 'rgba(255,150,60,0)')
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fill()
+      } else if (q.kind === 'puff') {
+        const rr = q.r + q.grow * Math.sqrt(q.age / q.life)
+        const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, rr)
+        g.addColorStop(0, `rgba(236,110,40,${0.85 * fade})`); g.addColorStop(1, 'rgba(236,110,40,0)')
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, Math.PI * 2); ctx.fill()
+      } else if (q.kind === 'dust') {
+        ctx.globalAlpha = fade * 0.85
+        ctx.fillStyle = '#f26a1b'
+        ctx.beginPath(); ctx.arc(q.x, q.y, q.r * (1 + q.age), 0, Math.PI * 2); ctx.fill()
+      } else {
+        ctx.save(); ctx.globalAlpha = fade; ctx.translate(q.x, q.y); ctx.rotate(q.rot)
+        ctx.drawImage(assets.clay.mid, q.piece * 85, 60, 86, 136, -q.w / 2, -q.w / 2, q.w, q.w * 1.2)
+        ctx.restore()
+      }
+    }
+    ctx.globalAlpha = 1
+    const { px, py } = aimPxOf()
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3
+    ctx.beginPath(); ctx.arc(px, py, 34, 0, Math.PI * 2)
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { ctx.moveTo(px + dx * 24, py + dy * 24); ctx.lineTo(px + dx * 48, py + dy * 48) }
+    ctx.stroke()
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI * 2); ctx.fill()
+  }
+
+  function aimPxOf() {
+    const c = clampToScreen(aim)
+    return { px: ((c.u + 1) / 2) * W, py: ((1 - c.v) / 2) * H }
+  }
+
+  return {
+    setOptions: (o) => { options = { ...options, ...o } },
+    setAim: (a) => { aim = a },
+    aimPx: aimPxOf,
+    clay: () => clay,
+    simTime: () => simT,
+    flying: () => !!clay && !resolved,
+    onResolve: (cb) => resolveCbs.push(cb),
+    launch(dir, rand = Math.random, tMs = lastMs ?? 0) {
+      clay = launchClay({ dir, rand, speed: options.speed })
+      simT = 0; lastMs = tMs; shots = 0; resolved = false
+    },
+    tick(tMs) {
+      const dt = lastMs === null ? 0 : Math.max(0, tMs - lastMs) / 1000
+      lastMs = tMs
+      const rate = tMs < slowUntil ? SLOWMO.rate : 1
+      if (clay && !resolved) {
+        simT += dt * rate
+        if (!clayAt(clay, simT).alive) resolve({ hit: false, smoke: false, missM: Infinity, final: true })
+      }
+      for (const q of particles) {
+        const d = dt * rate
+        q.age += d; q.x += q.vx * d; q.y += q.vy * d
+        if (q.kind === 'shard') { q.vy += 380 * d; q.rot += q.vr * d } else if (q.kind === 'puff') { q.vx *= 1 - 2.5 * d; q.vy = q.vy * (1 - 2.5 * d) + 6 * d } else { q.vx *= 1 - 1.5 * d; q.vy = q.vy * (1 - 1.5 * d) + 25 * d }
+      }
+      particles = particles.filter((q) => q.age < q.life)
+      draw()
+    },
+    // 판정은 지금 화면에 그린 조준점이 아니라 실제 겨눈 방향(화면 밖이어도)으로
+    fire() {
+      if (!clay || resolved || shots >= 2) return null
+      shots++
+      const r = judgeShot({ clay, tSec: simT, ray: rayFromScreen(cam, aim.u, aim.v), patternScale: options.patternScale, lead: options.lead })
+      const out = { ...r, final: r.hit || shots >= 2 }
+      if (r.hit) {
+        const p = project(cam, clayAt(clay, simT).pos)
+        if (p) burst(p.px, p.py, (f * CLAY_D * SHOW_SCALE) / p.depth, r.smoke)
+        if (r.smoke) slowUntil = lastMs + SLOWMO.ms
+      }
+      if (out.final) resolve(out)
+      return out
+    },
+  }
+}

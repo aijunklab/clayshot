@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>클레이샷</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  :root { --u: min(1vw, 1.778vh); }
+  html, body { height: 100%; overflow: hidden; background: #fff; }
+  .stage { position: fixed; inset: 0; margin: auto; width: calc(var(--u) * 100); height: calc(var(--u) * 56.25); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .tag { position: absolute; left: calc(var(--u) * 2); top: calc(var(--u) * 2); padding: calc(var(--u) * .6) calc(var(--u) * 1.1); border-radius: calc(var(--u) * .6); background: rgba(255,255,255,.92); font-size: calc(var(--u) * 1.4); font-weight: 600; }
+  .tag span { color: var(--sub); font-weight: 500; margin-left: .6em; }
+  .meter { position: absolute; right: calc(var(--u) * 2); top: calc(var(--u) * 2); display: grid; grid-template-columns: auto auto; gap: .25em 1.2em; padding: .8em 1em; border-radius: calc(var(--u) * .6); background: rgba(17,17,17,.78); color: #fff; font-size: calc(var(--u) * 1.05); }
+  .meter dt { color: #aaa; } .meter dd { margin: 0; text-align: right; font-family: var(--num); font-variant-numeric: tabular-nums; }
+  .score { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 7); display: flex; align-items: center; justify-content: space-between; padding: 0 calc(var(--u) * 2.5); background: #fff; }
+  .score .who { font-size: calc(var(--u) * 1.6); font-weight: 600; }
+  .score .who span { color: var(--sub); font-weight: 500; margin-left: .5em; }
+  .dots { display: flex; gap: calc(var(--u) * .7); }
+  .dots i { width: calc(var(--u) * 1.4); height: calc(var(--u) * 1.4); border-radius: 50%; box-shadow: inset 0 0 0 2px #cfcfcf; }
+  .dots i.hit { background: var(--clay); box-shadow: none; animation: pop .35s ease-out; }
+  .dots i.miss { box-shadow: inset 0 0 0 2px #111; }
+  @keyframes pop { 40% { transform: scale(1.5); } }
+  .total { font-size: calc(var(--u) * 4); line-height: 1; } .total small { font-size: .4em; color: var(--sub); font-weight: 500; }
+
+  .lobby { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(255,255,255,.55); backdrop-filter: blur(6px); }
+  .card { display: grid; grid-template-columns: auto 1fr; gap: calc(var(--u) * 3); align-items: center; padding: calc(var(--u) * 3); border-radius: calc(var(--u) * 1.2); background: #fff; box-shadow: 0 1px 0 var(--line), 0 20px 60px rgba(0,0,0,.12); max-width: calc(var(--u) * 70); }
+  .qr { width: calc(var(--u) * 20); }
+  .card h1 { margin: 0 0 .3em; font-size: calc(var(--u) * 2.6); letter-spacing: -0.02em; }
+  .card p { margin: 0 0 1em; color: #444; font-size: calc(var(--u) * 1.3); line-height: 1.5; }
+  .code { font-family: var(--num); font-size: calc(var(--u) * 4.2); letter-spacing: .08em; font-weight: 600; margin-bottom: .4em; }
+  .set { display: grid; grid-template-columns: auto 1fr; justify-items: start; gap: .5em 1em; font-size: calc(var(--u) * 1.1); margin: 0 0 1.2em; align-items: center; }
+  .set input[type=number] { width: 5.5em; font: inherit; padding: .3em .5em; border: 1px solid #cfcfcf; border-radius: 6px; }
+  .card .btn { font-size: calc(var(--u) * 1.3); min-height: calc(var(--u) * 4.2); }
+  .hint { grid-column: 1 / -1; margin: 0; font-size: calc(var(--u) * 1.05); color: var(--sub); }
+</style>
+</head>
+<body>
+<div class="stage">
+  <canvas id="cv" width="1920" height="1080"></canvas>
+  <div class="tag">시험판<span>3번 사대</span></div>
+  <dl class="meter" id="meter">
+    <dt>연결</dt><dd id="mMode">기다리는 중</dd>
+    <dt>왕복 지연</dt><dd id="mRtt">-</dd>
+    <dt>마지막 빗나감</dt><dd id="mMiss">-</dd>
+  </dl>
+  <div class="score">
+    <div class="who" id="who">사수 기다리는 중</div>
+    <div class="dots" id="dots"></div>
+    <div class="total num" id="total">0<small> / 0</small></div>
+  </div>
+  <div class="lobby" id="lobby">
+    <div class="card">
+      <div class="qr" id="qr"></div>
+      <div>
+        <h1>핸드폰으로 QR을 찍으세요</h1>
+        <p>핸드폰이 총이 됩니다. 찍은 뒤 핸드폰 화면의 안내를 따르세요.</p>
+        <div class="code" id="code"></div>
+        <div class="set">
+          <label for="sW">화면 폭 (m)</label><input id="sW" type="number" step="0.1" min="0.5" max="10">
+          <label for="sD">사로 거리 (m)</label><input id="sD" type="number" step="0.5" min="1" max="20">
+          <label for="sP">판정 원 배율</label><input id="sP" type="number" step="0.1" min="0.5" max="2">
+          <label for="sS">클레이 속도 (m/s)</label><input id="sS" type="number" step="1" min="20" max="35">
+          <label for="sL">리드 (앞을 쏴야 맞음)</label><input id="sL" type="checkbox">
+        </div>
+        <button class="btn" id="start" type="button">전체 화면으로 시작</button>
+      </div>
+      <p class="hint">추천 거리: 교실 TV(폭 약 1.4m)는 3~4m, 체육관 프로젝터(폭 3~4m)는 5~8m.</p>
+    </div>
+  </div>
+</div>
+<script type="module" src="host.mjs"></script>
+</body>
+</html>

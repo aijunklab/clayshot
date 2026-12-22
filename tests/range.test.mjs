@@ -1,0 +1,102 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRange } from '../src/range.mjs'
+import { clayAt, project } from '../src/trap.mjs'
+
+const cam = JSON.parse(readFileSync(new URL('../assets/cams.json', import.meta.url)))['3']
+function fakeCtx() {
+  const calls = []
+  const ctx = new Proxy({ calls }, {
+    get: (o, k) => (k in o ? o[k] : k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : (...a) => calls.push([k, ...a])),
+    set: (o, k, v) => { o[k] = v; return true },
+  })
+  return ctx
+}
+const img = (name) => ({ name, width: 256, height: 256 })
+const assets = { bg: img('bg'), clay: { low: img('low'), mid: img('mid'), high: img('high') } }
+const toUV = (p) => ({ u: p.px / 960 - 1, v: 1 - p.py / 540 })
+const half = () => 0.5
+
+test('launch then tick draws the background and a clay sprite', () => {
+  const ctx = fakeCtx()
+  const r = createRange(ctx, cam, assets)
+  r.launch('center', half, 0)
+  r.tick(300)
+  const drawn = ctx.calls.filter((c) => c[0] === 'drawImage').map((c) => c[1].name)
+  assert.equal(drawn[0], 'bg')
+  assert.ok(drawn.some((n) => ['low', 'mid', 'high'].includes(n)))
+})
+
+test('fire with aim on the lead point hits', () => {
+  const r = createRange(fakeCtx(), cam, assets, { lead: false })
+  r.launch('center', half, 0)
+  r.tick(500)
+  r.setAim(toUV(project(cam, clayAt(r.clay(), 0.5).pos)))
+  const res = r.fire()
+  assert.equal(res.hit, true); assert.equal(res.final, true)
+})
+
+test('two misses end the clay as a miss', () => {
+  const r = createRange(fakeCtx(), cam, assets)
+  r.launch('center', half, 0)
+  r.tick(400); r.setAim({ u: -0.9, v: -0.9 })
+  assert.deepEqual([r.fire().final, r.fire().final], [false, true])
+  assert.equal(r.fire(), null)
+})
+
+test('fire before any clay does nothing', () => {
+  assert.equal(createRange(fakeCtx(), cam, assets).fire(), null)
+})
+
+test('clay that lands unshot resolves once as a miss', () => {
+  const r = createRange(fakeCtx(), cam, assets)
+  const done = []
+  r.onResolve((x) => done.push(x))
+  r.launch('center', half, 0)
+  for (let t = 0; t <= 5000; t += 100) r.tick(t)
+  assert.equal(done.length, 1); assert.equal(done[0].hit, false)
+})
+
+test('off-screen aim is judged by its real direction, display is clamped', () => {
+  const r = createRange(fakeCtx(), cam, assets)
+  r.setAim({ u: 1.6, v: 0 })
+  assert.deepEqual(r.aimPx(), { px: 1920, py: 540 })
+})
+
+test('clay is drawn at least as big as the approved mockup (about 3% of width up close)', () => {
+  const ctx = fakeCtx()
+  const r = createRange(ctx, cam, assets)
+  r.launch('center', half, 0)
+  r.tick(200)
+  const clayDraw = ctx.calls.find((c) => c[0] === 'drawImage' && ['low', 'mid', 'high'].includes(c[1].name))
+  assert.ok(clayDraw[4] >= 50, `size=${clayDraw[4]}`)
+})
+
+test('a hit leaves visible dust and shards on the next frames', () => {
+  const ctx = fakeCtx()
+  const r = createRange(ctx, cam, assets, { lead: false })
+  r.launch('center', half, 0)
+  r.tick(500)
+  const p = project(cam, clayAt(r.clay(), 0.5).pos)
+  r.setAim({ u: p.px / 960 - 1 + 0.004, v: 1 - p.py / 540 })   // 정중앙은 피해서 조각도 나오게
+  assert.equal(r.fire().hit, true)
+  ctx.calls.length = 0
+  r.tick(560)
+  assert.ok(ctx.calls.filter((c) => c[0] === 'arc').length > 10, 'dust')
+  assert.ok(ctx.calls.filter((c) => c[0] === 'drawImage' && c[1].name === 'mid').length >= 3, 'shards')
+})
+
+test('every effect is drawn at finite coordinates', () => {
+  const ctx = fakeCtx()
+  const r = createRange(ctx, cam, assets, { lead: false })
+  r.launch('center', half, 0)
+  r.tick(500)
+  const p = project(cam, clayAt(r.clay(), 0.5).pos)
+  r.setAim({ u: p.px / 960 - 1, v: 1 - p.py / 540 })
+  r.fire()
+  ctx.calls.length = 0
+  r.tick(530); r.tick(560)
+  const arcs = ctx.calls.filter((c) => c[0] === 'arc')
+  assert.ok(arcs.length > 0 && arcs.every((c) => c.slice(1, 4).every(Number.isFinite)))
+})
