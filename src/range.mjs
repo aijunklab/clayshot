@@ -11,13 +11,14 @@ const ROOF = [0, 15, 0.9]   // trap.mjs의 발사 위치
 const HOLD_PX = 130
 const MIN_PX = 50             // 멀어져도 이보다 작게 그리면 뒷줄에서 찾을 수 없다
 const SLOWMO = { ms: 200, rate: 0.25 }
+const AIM_TAU = 0.03   // 조준 원이 폰 값을 따라가는 시간(초): 짧을수록 빠르지만 덜 부드럽다
 
 export function createRange(ctx, cam, assets, opts = {}) {
   const [W, H] = cam.resolution
   const f = (cam.lensMm / cam.sensorMm) * W
   let options = { lead: true, patternScale: 1, speed: 30, hitBox: 0, ...opts }
   let clay = null, simT = 0, lastMs = null, shots = 0, resolved = true, slowUntil = 0
-  let aim = { u: 0, v: 0 }
+  let aim = { u: 0, v: 0 }, target = null   // target: 폰이 마지막으로 보낸 값. aim은 그리기·판정에 쓰는, 매 장면 target을 따라가는 값
   let showAim = true
   let particles = []
   const resolveCbs = []
@@ -147,7 +148,8 @@ export function createRange(ctx, cam, assets, opts = {}) {
     reticleRadius,
     setShowAim: (b) => { showAim = b },
     setOptions: (o) => { options = { ...options, ...o } },
-    setAim: (a) => { aim = a },
+    setAim: (a) => { aim = a; target = null },
+    steerAim: (a) => { target = a },
     aimPx: aimPxOf,
     holdPoint: () => hold,
     setZeroView: (z) => { zeroView = z },
@@ -170,6 +172,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
     tick(tMs) {
       const dt = lastMs === null ? 0 : Math.max(0, tMs - lastMs) / 1000
       lastMs = tMs
+      if (target) { const k = 1 - Math.exp(-dt / AIM_TAU); aim = { u: aim.u + (target.u - aim.u) * k, v: aim.v + (target.v - aim.v) * k } }
       const rate = tMs < slowUntil ? SLOWMO.rate : 1
       if (clay && !resolved) {
         simT += dt * rate

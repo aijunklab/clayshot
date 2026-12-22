@@ -75,7 +75,7 @@ function onOrientation(e) {
   if (state.phase === 'nosensor' && state.seat?.turn) go('calib')   // 첫 값이 늦게 오는 안드로이드: 늦게라도 오면 이어서 쓴다
   if (!center || !SEATED.includes(state.phase)) return
   const now = performance.now()
-  if (now - lastAimAt >= 33) { lastAimAt = now; link.send({ t: 'aim', ...aimAngles(forward, center) }) }
+  if (now - lastAimAt >= (link.mode() === 'direct' ? 12 : 33)) { lastAimAt = now; link.send({ t: 'aim', ...aimAngles(forward, center) }) }
   if (state.phase === 'aim' && gesture.feed(forward, center, now) === 'ready') link.send({ t: 'ready' })
 }
 

@@ -219,3 +219,16 @@ test('사수가 없을 땐 조준 표시를 숨긴다', () => {
   r.setShowAim(true); ctx.calls.length = 0; r.tick(32)
   assert.ok(ctx.calls.some((c) => c[0] === 'arc' && c[3] === r.reticleRadius()))
 })
+
+// 폰 값은 1초 30~60번, 고르지 않게 온다. 큰 화면은 매 장면 그 사이를 이어 그려 조준 원이 계단처럼 튀지 않게
+test('steerAim은 새 값으로 바로 뛰지 않고 몇 장면에 걸쳐 따라간다', () => {
+  const r = createRange(fakeCtx(), cam, assets)
+  r.setAim({ u: 0, v: 0 })
+  r.tick(0)
+  r.steerAim({ u: 0.5, v: 0 })
+  r.tick(16)
+  const mid = r.aimPx().px
+  assert.ok(mid > 960 && mid < 960 + 480 * 0.8, `한 장면 뒤엔 중간쯤: ${mid}`)
+  for (let t = 32; t <= 400; t += 16) r.tick(t)
+  assert.ok(Math.abs(r.aimPx().px - 1440) < 2, '0.4초 안에 따라붙는다')
+})

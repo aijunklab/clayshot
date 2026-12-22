@@ -108,7 +108,7 @@ const panelCtx = {
 const signal = local ? (await import('./src/signal-local.mjs')).createLocalSignal() : (await import('./src/signal-firebase.mjs')).createFirebaseSignal()
 let link = null, session = null, clsLabel = ''
 const aimFilter = createAimFilter()
-let lastRaw = { yaw: 0, pitch: 0 }, aimOwner = null
+let lastRaw = { yaw: 0, pitch: 0 }, aimOwner = null, snapNext = true
 const zeroFits = new Map(), bestGroup = new Map()
 let zeroQueue = [], zeroing = null, game = null, pulling = false, lastResult = new Map()
 
@@ -144,7 +144,8 @@ function onMessage(id, raw) {
   if (m.t === 'aim') {
     if (sid !== aimOwner) return
     lastRaw = aimFilter.feed(m, performance.now())
-    range.setAim(anglesToScreen(toScreenAngles(sid, lastRaw), geo))
+    const at = anglesToScreen(toScreenAngles(sid, lastRaw), geo)
+    if (snapNext) { snapNext = false; range.setAim(at) } else range.steerAim(at)
   } else if (m.t === 'calib') {
     if (!session.isCurrent(sid)) return
     if (game && settings.mode === 'zero') {
@@ -209,7 +210,7 @@ function pumpZero() {
 function startZero(sid) {
   const targets = zeroTargets(range.holdPoint())
   zeroing = { sid, i: 0, targets, samples: [], marks: [] }
-  aimOwner = sid; aimFilter.reset()
+  aimOwner = sid; aimFilter.reset(); snapNext = true
   range.setZeroView({ targets: targets.map(uvToPx), current: 0, marks: [] })
   callout(`${padOf(sid)}번 사대 ${nameOf(sid)} 영점사격`, '', 2400)
   send(sid, { t: 'state', phase: 'zero' })
@@ -365,7 +366,7 @@ function nextTurn() {
 function beginTurn(sid) {
   const p = game.per.get(sid)
   game.active = sid; game.turnOpen = true; game.shotsThisClay = 0; game.voidClay = false; game.lastMiss = null
-  aimOwner = sid; aimFilter.reset()
+  aimOwner = sid; aimFilter.reset(); snapNext = true
   range.setOptions(settings.mode === 'eval' ? EVAL_LEVEL : settings.mode === 'stage' ? stageParams(p.run.state().stage) : practiceOpts())
   // 영점을 다시 맞춰야 하는 학생 폰은 그대로 둔다(대기로 바꾸면 영점을 못 맞춘다)
   for (const o of game.order) if (o !== sid && ['ready', 'done'].includes(session.statusOf(o))) send(o, { t: 'state', phase: 'wait' })
