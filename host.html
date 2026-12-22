@@ -169,6 +169,10 @@
   .rchips button small { margin-left: .5cqw; font-weight: 500; color: var(--sub2); }
   .rchips [aria-pressed="true"] { background: var(--ink2); color: #fff; } .rchips [aria-pressed="true"] small { color: #c9c5bc; }
   .rchips .add { background: #fff; box-shadow: inset 0 0 0 1px #cfcfcf; }
+  .rchips .add[aria-pressed="true"] { background: var(--ink2); box-shadow: none; }
+  /* 맨 끝 빈 줄: 흐리게, 지우기 없음 */
+  .rrow.ghost input[type=number], .rrow.ghost select { opacity: .35; }
+  .rrow.ghost .rdel { visibility: hidden; }
   .rhead { display: flex; align-items: center; justify-content: space-between; gap: 1cqw; padding-top: .4cqw; }
   .panel .rcls { display: flex; align-items: center; gap: .5cqw; border: 0; padding: 0; font-size: 1.5cqw; font-weight: 800; }
   .panel .rcls select, .panel .rcls input { width: 5cqw; font-size: 1.4cqw; font-weight: 800; text-align: center; padding: .3cqw; }

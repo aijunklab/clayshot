@@ -77,7 +77,6 @@ function rosterEditor(ctx) {
   const openClass = (g, c) => {
     ed = g ? { grade: g, cls: c, orig: keyOf(g, c), rows: studentsOf(ctx.getRoster(), g, c).map(({ no, name, squad }) => ({ no, name, squad })) }
       : { grade: ed?.grade ?? classesOf(ctx.getRoster())[0]?.grade ?? 1, cls: null, orig: null, rows: [] }
-    if (!ed.rows.length) ed.rows = [{ no: 1, name: '', squad: '' }]
     draw()
   }
   const filled = () => ed.rows.filter((r) => r.name.trim())
@@ -98,11 +97,13 @@ function rosterEditor(ctx) {
     for (const r of f) bySq.set(r.squad || '?', (bySq.get(r.squad || '?') ?? 0) + 1)
     meta.replaceChildren(...[...bySq].sort().map(([s, n]) => el('span', { textContent: s === '?' ? `조 미정 ${n}` : `${s}조 ${n}` })))
     const pr = problems()
-    errs.replaceChildren(...pr.slice(0, 3).map((t) => el('p', { class: 'err', textContent: t })))
+    // 아직 아무것도 안 썼을 땐 빨간 안내를 띄우지 않는다
+    errs.replaceChildren(...(f.length ? pr : []).slice(0, 3).map((t) => el('p', { class: 'err', textContent: t })))
     save.textContent = ed.cls ? `${ed.grade}학년 ${ed.cls}반 ${f.length}명 저장` : '저장'
     save.disabled = pr.length > 0
     for (const tr of box.querySelectorAll('.rrow')) {
       const r = ed.rows[tr.dataset.i]
+      tr.classList.toggle('ghost', +tr.dataset.i === ed.rows.length - 1 && !r?.name.trim())
       tr.classList.toggle('dup', !!r?.name.trim() && f.filter((x) => x.no === r.no).length > 1)
     }
   }
@@ -112,9 +113,13 @@ function rosterEditor(ctx) {
     ed.rows.splice(i, ed.rows.length - i, ...got)
     draw(); return true
   }
+  // 맨 끝엔 늘 빈 줄 하나: 이름을 쓰면 그 아래 새 빈 줄이 생기고, 비워 둔 줄은 저장되지 않는다
+  const blank = () => { const f = filled(); return { no: Math.max(0, ...ed.rows.map((x) => x.no || 0)) + 1, name: '', squad: f.at(-1)?.squad ?? '' } }
+  const trail = () => { while (ed.rows.length && !ed.rows.at(-1).name.trim()) ed.rows.pop(); ed.rows.push(blank()) }
   const draw = () => {
+    trail()
     const classes = classesOf(ctx.getRoster()).flatMap((g) => g.classes.map((c) => [g.grade, c]))
-    const chips = el('div', { class: 'rchips' },
+    const chips = !classes.length ? null : el('div', { class: 'rchips' },
       classes.map(([g, c]) => el('button', { type: 'button', 'aria-pressed': String(ed?.orig === keyOf(g, c)), onclick: () => openClass(g, c) },
         `${g}학년 ${c}반`, el('small', { textContent: `${studentsOf(ctx.getRoster(), g, c).length}명` }))),
       el('button', { type: 'button', class: 'add', 'aria-pressed': String(!!ed && !ed.orig), onclick: () => openClass(null) }, '+ 새 반'))
@@ -122,27 +127,29 @@ function rosterEditor(ctx) {
     const gradeSel = el('select', { 'aria-label': '학년', onchange: () => { ed.grade = Number(gradeSel.value); refresh() } },
       [1, 2, 3, 4, 5, 6].map((g) => el('option', { value: g, textContent: g, selected: g === ed.grade })))
     const clsIn = el('input', { type: 'number', min: 1, max: 30, value: ed.cls ?? '', placeholder: '반', 'aria-label': '반', oninput: () => { ed.cls = Number(clsIn.value) || null; refresh() } })
-    const rows = ed.rows.map((r, i) => {
+    const tbl = el('div', { class: 'rtable' }, el('div', { class: 'rrow th' }, el('span', { textContent: '번호' }), el('span', { textContent: '이름' }), el('span', { textContent: '조' }), el('span')))
+    const nameAt = (i) => tbl.querySelectorAll('.rrow input[type=text]')[i]
+    const makeRow = (r, i) => {
       const no = el('input', { type: 'number', min: 1, max: 99, value: r.no, 'aria-label': `${i + 1}번째 줄 번호`, oninput: () => { r.no = Number(no.value); refresh() } })
       const name = el('input', { type: 'text', maxLength: 20, value: r.name, placeholder: i === 0 ? '이름 (엑셀에서 복사해 붙여 넣어도 돼요)' : '이름', 'aria-label': `${i + 1}번째 줄 이름`,
-        oninput: () => { r.name = name.value; refresh() },
-        onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addRow(i + 1) } } })
+        oninput: () => {
+          r.name = name.value
+          if (r.name.trim() && i === ed.rows.length - 1) { const b = blank(); ed.rows.push(b); tbl.append(makeRow(b, i + 1)) }
+          refresh()
+        },
+        onkeydown: (e) => { if (e.key === 'Enter' || (e.key === 'ArrowDown')) { e.preventDefault(); nameAt(i + 1)?.focus() } else if (e.key === 'ArrowUp') { e.preventDefault(); nameAt(i - 1)?.focus() } } })
       for (const x of [no, name]) x.addEventListener('paste', (e) => { const t = e.clipboardData.getData('text'); if (/[\n\t]/.test(t.trim()) && pasteAt(i, t)) e.preventDefault() })
       const sq = el('select', { 'aria-label': `${i + 1}번째 줄 조`, onchange: () => { r.squad = sq.value; refresh() } },
         el('option', { value: '', textContent: '-' }), [...SQ].map((s) => el('option', { value: s, textContent: s, selected: s === r.squad })))
-      const del = el('button', { type: 'button', class: 'rdel', textContent: '×', 'aria-label': `${r.name || i + 1 + '번째 줄'} 지우기`, onclick: () => { ed.rows.splice(i, 1); if (!ed.rows.length) ed.rows.push({ no: 1, name: '', squad: '' }); draw() } })
+      const del = el('button', { type: 'button', class: 'rdel', textContent: '×', 'aria-label': `${r.name || i + 1 + '번째 줄'} 지우기`, onclick: () => { ed.rows.splice(i, 1); draw() } })
       const tr = el('div', { class: 'rrow' }, no, name, sq, del); tr.dataset.i = i
       return tr
-    })
-    const addRow = (at) => {
-      ed.rows.splice(at, 0, { no: Math.max(0, ...ed.rows.map((x) => x.no || 0)) + 1, name: '', squad: ed.rows[at - 1]?.squad ?? '' })
-      draw(); box.querySelectorAll('.rrow input[type=text]')[at]?.focus()
     }
+    ed.rows.forEach((r, i) => tbl.append(makeRow(r, i)))
     box.replaceChildren(chips,
       el('div', { class: 'rhead' }, el('label', { class: 'rcls' }, gradeSel, '학년', clsIn, '반'), meta),
-      el('div', { class: 'rtable' }, el('div', { class: 'rrow th' }, el('span', { textContent: '번호' }), el('span', { textContent: '이름' }), el('span', { textContent: '조' }), el('span')), rows),
+      tbl,
       el('div', { class: 'rtools' },
-        el('button', { type: 'button', class: 'pbtn line', textContent: '+ 학생 추가', onclick: () => addRow(ed.rows.length) }),
         el('button', { type: 'button', class: 'pbtn line', textContent: '번호순 5명씩 조 나누기', onclick: () => { const done = autoSquads(filled()); ed.rows = done.length ? done : ed.rows; draw() } })),
       errs,
       el('div', { class: 'rfoot' }, save, ed.orig ? el('button', { type: 'button', class: 'rremove', textContent: '이 반 지우기', onclick: removeClass }) : null))
