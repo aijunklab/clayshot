@@ -44,7 +44,9 @@ export function openPanel(kind, ctx, returnTo) {
 function setup(body, ctx) {
   const s = ctx.getSettings()
   const num = (key, label, step, min, max) => {
-    const input = el('input', { type: 'number', step, min, max, value: s[key] })
+    // 숫자 전용 칸은 한글 입력기를 영어로 바꿔 놓으니 글자 칸에 숫자와 점만 받는다
+    const input = el('input', { type: 'text', autocomplete: 'off', value: s[key], 'aria-label': label })
+    input.addEventListener('input', () => { input.value = input.value.replace(/[^\d.]/g, '') })
     input.addEventListener('change', () => {
       const next = sanitizeSettings({ ...ctx.getSettings(), [key]: Number(input.value) })
       input.value = next[key]; ctx.setSettings(next)
@@ -74,8 +76,9 @@ function rosterEditor(ctx) {
   const box = el('div', { class: 'roster' })
   let ed = null   // { grade, cls, orig, rows }
   const keyOf = (g, c) => `${g}-${c}`
-  // type=number 칸은 윈도우가 입력기를 영어로 바꿔 놓아 이름 칸까지 영어가 된다. 글자 칸에 숫자만 받는다
-  const numIn = (props, max, onval) => { const x = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', class: 'num', ...props }); x.addEventListener('input', () => { x.value = x.value.replace(/\D/g, '').slice(0, max > 9 ? 2 : 1); onval(Number(x.value) || null) }); return x }
+  // type=number나 inputmode=numeric 칸은 윈도우 크롬이 한글 입력기를 영어로 바꿔 놓아 이름 칸까지 영어가 된다.
+  // 그래서 아무 표시 없는 글자 칸에 숫자만 받는다(숫자는 한글 상태에서도 그대로 쳐진다)
+  const numIn = (props, max, onval) => { const x = el('input', { type: 'text', autocomplete: 'off', class: 'num', ...props }); x.addEventListener('input', () => { x.value = x.value.replace(/\D/g, '').slice(0, max > 9 ? 2 : 1); onval(Number(x.value) || null) }); return x }
   const openClass = (g, c) => {
     ed = g ? { grade: g, cls: c, orig: keyOf(g, c), rows: studentsOf(ctx.getRoster(), g, c).map(({ no, name, squad }) => ({ no, name, squad })) }
       : { grade: ed?.grade ?? classesOf(ctx.getRoster())[0]?.grade ?? 1, cls: null, orig: null, rows: [] }
@@ -143,7 +146,7 @@ function rosterEditor(ctx) {
     const put = (r, i) => { if (i % PER_COL === 0) tbl.append(head()); tbl.append(makeRow(r, i)) }
     const nameAt = (i) => tbl.querySelectorAll('.rrow .nm')[i]
     const makeRow = (r, i) => {
-      const no = numIn({ value: r.no, 'aria-label': `${i + 1}번째 줄 번호` }, 99, (v) => { r.no = v; refresh() })
+      const no = numIn({ tabIndex: -1, value: r.no, 'aria-label': `${i + 1}번째 줄 번호` }, 99, (v) => { r.no = v; refresh() })
       const name = el('input', { type: 'text', class: 'nm', lang: 'ko', autocomplete: 'off', maxLength: 20, value: r.name, placeholder: '이름', 'aria-label': `${i + 1}번째 줄 이름`,
         oninput: () => {
           r.name = name.value
@@ -152,9 +155,9 @@ function rosterEditor(ctx) {
         },
         onkeydown: (e) => { if (e.key === 'Enter' || (e.key === 'ArrowDown')) { e.preventDefault(); nameAt(i + 1)?.focus() } else if (e.key === 'ArrowUp') { e.preventDefault(); nameAt(i - 1)?.focus() } } })
       for (const x of [no, name]) x.addEventListener('paste', (e) => { const t = e.clipboardData.getData('text'); if (/[\n\t]/.test(t.trim()) && pasteAt(i, t)) e.preventDefault() })
-      const sq = el('select', { 'aria-label': `${i + 1}번째 줄 조`, onchange: () => { r.squad = sq.value; refresh() } },
+      const sq = el('select', { tabIndex: -1, 'aria-label': `${i + 1}번째 줄 조`, onchange: () => { r.squad = sq.value; refresh() } },
         el('option', { value: '', textContent: '-' }), [...SQ].map((s) => el('option', { value: s, textContent: s, selected: s === r.squad })))
-      const del = el('button', { type: 'button', class: 'rdel', textContent: '×', 'aria-label': `${r.name || i + 1 + '번째 줄'} 지우기`, onclick: () => { ed.rows.splice(i, 1); draw() } })
+      const del = el('button', { type: 'button', tabIndex: -1, class: 'rdel', textContent: '×', 'aria-label': `${r.name || i + 1 + '번째 줄'} 지우기`, onclick: () => { ed.rows.splice(i, 1); draw() } })
       const tr = el('div', { class: 'rrow' }, no, name, sq, del); tr.dataset.i = i
       return tr
     }
