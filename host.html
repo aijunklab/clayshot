@@ -8,6 +8,10 @@
 <style>
   :root { --paper2: #efede7; --ink2: #151514; --sub2: #77736b; --ease: cubic-bezier(.65, 0, .25, 1); }
   html, body { height: 100%; background: #0d0d0c; overflow: hidden; }
+  /* 사격장은 조준 계산 때문에 16:9 고정. 창 비율이 다르면 남는 곳을 첫 화면에선 종이색으로 채우고, 양옆 폰은 창 끝까지 이어 보이게 */
+  body { transition: background .6s; }
+  body:has(.stage[data-s="home"]) { background: var(--paper2); }
+  .stage[data-s="home"] { overflow: visible; }
   body { display: grid; place-items: center; color: var(--ink2); }
   /* 큰 화면 하나 (16:9로 꽉 채움). 크기는 모두 cqw(화면 폭의 1%) */
   .stage { position: relative; width: min(100vw, 177.78vh); aspect-ratio: 16 / 9; overflow: hidden; container-type: inline-size; background: var(--paper2); }
@@ -41,8 +45,9 @@
   .phone img { width: 100%; height: 118%; object-fit: cover; object-position: 50% 0; display: block; }
   .phone::before { content: ''; position: absolute; top: 50%; width: .9cqw; height: 3.6cqw; transform: translateY(-50%); background: #111; border-radius: 1cqw; z-index: 1; }
   .phone.l::before { left: 1.1cqw; } .phone.r::before { right: 1.1cqw; }
-  .phone.l { left: -13cqw; transform: rotate(-10deg); }
-  .phone.r { right: -13cqw; transform: rotate(10deg); }
+  /* 창이 16:9보다 넓어도 폰은 창 끝에 반쯤 걸리게: 화면 바깥 여백만큼 더 민다 */
+  .phone.l { left: calc(-13cqw - (100vw - 100cqw) / 2); transform: rotate(-10deg); }
+  .phone.r { right: calc(-13cqw - (100vw - 100cqw) / 2); transform: rotate(10deg); }
   .entry { position: absolute; left: 50%; bottom: 2.6cqw; transform: translateX(-50%); width: max-content; display: flex; flex-direction: column; align-items: center; gap: 1.3cqw; z-index: 4; }
   .tabs { display: flex; align-items: center; gap: 2cqw; font-size: 1.3cqw; font-weight: 600; color: #a29d93; }
   .tabs button { white-space: nowrap; padding-bottom: .3cqw; color: inherit; }
