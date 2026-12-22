@@ -82,6 +82,7 @@ function rosterEditor(ctx) {
   const filled = () => ed.rows.filter((r) => r.name.trim())
   const problems = () => {
     const out = [], seen = new Map()
+    if (!(ed.grade >= 1 && ed.grade <= 6)) out.push('학년을 1~6 사이 숫자로 써 주세요.')
     if (!(ed.cls >= 1 && ed.cls <= 30)) out.push('반을 1~30 사이 숫자로 써 주세요.')
     for (const r of filled()) {
       if (!(Number.isInteger(r.no) && r.no >= 1 && r.no <= 99)) out.push(`${r.name}: 번호를 1~99로 써 주세요.`)
@@ -130,8 +131,8 @@ function rosterEditor(ctx) {
         `${g}학년 ${c}반`, el('small', { textContent: `${studentsOf(ctx.getRoster(), g, c).length}명` }))),
       el('button', { type: 'button', class: 'add', 'aria-pressed': String(!!ed && !ed.orig), onclick: () => openClass(null) }, '+ 새 반'))
     if (!ed) return box.replaceChildren(...[chips, el('p', { class: 'note', textContent: '위에서 반을 고르거나 새 반을 만드세요.' })].filter(Boolean))
-    const gradeSel = el('select', { 'aria-label': '학년', onchange: () => { ed.grade = Number(gradeSel.value); refresh() } },
-      [1, 2, 3, 4, 5, 6].map((g) => el('option', { value: g, textContent: g, selected: g === ed.grade })))
+    // 드롭다운은 화살표 때문에 숫자가 치우쳐 보여서, 옆 '반' 칸과 같은 숫자 칸으로
+    const gradeSel = el('input', { type: 'number', min: 1, max: 6, value: ed.grade ?? '', placeholder: '학년', 'aria-label': '학년', oninput: () => { ed.grade = Number(gradeSel.value) || null; refresh() } })
     const clsIn = el('input', { type: 'number', min: 1, max: 30, value: ed.cls ?? '', placeholder: '반', 'aria-label': '반', oninput: () => { ed.cls = Number(clsIn.value) || null; refresh() } })
     const tbl = el('div', { class: 'rtable' }, el('div', { class: 'rrow th' }, el('span', { textContent: '번호' }), el('span', { textContent: '이름' }), el('span', { textContent: '조' }), el('span')))
     const nameAt = (i) => tbl.querySelectorAll('.rrow input[type=text]')[i]
