@@ -18,6 +18,11 @@ const pick = ({ at, sid, grade, cls, no, name, squad, mode, level, clays, hits, 
 export const sanitizeRecords = (raw) => (Array.isArray(raw) ? raw.filter(valid).map(pick) : [])
 
 export const addRecords = (list, recs) => [...list, ...sanitizeRecords(recs)].slice(-MAX)
+// 다른 컴퓨터의 백업을 합친다: 같은 순간·같은 학생·같은 모드는 한 번만
+export function mergeRecords(list, recs) {
+  const seen = new Set(), key = (x) => `${x.at}|${x.sid}|${x.mode}`
+  return [...sanitizeRecords(list), ...sanitizeRecords(recs)].filter((x) => !seen.has(key(x)) && seen.add(key(x))).sort((a, b) => a.at - b.at).slice(-MAX)
+}
 
 const pad = (n) => String(n).padStart(2, '0')
 const stamp = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}` }

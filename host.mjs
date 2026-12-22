@@ -10,7 +10,7 @@ import { sanitizeRoster, classesOf, studentsOf } from './src/roster.mjs'
 import { sanitizeRecords, addRecords } from './src/records.mjs'
 import { modeLabel, stageParams, stagePass, stageBonus, createStageRun, evalDirections, EVAL_LEVEL, STAGE } from './src/modes.mjs'
 import { createSession } from './src/session.mjs'
-import { openPanel, closePanel } from './src/host-panels.mjs'
+import { openPanel, closePanel, saveBackup } from './src/host-panels.mjs'
 import { growthOf, prevDayRate } from './src/growth.mjs'
 import { MISS_SHORT } from './src/phone-view.mjs'
 
@@ -56,6 +56,10 @@ function renderHome() {
   for (const o of $('menu').querySelectorAll('[data-show]')) o.hidden = o.dataset.show !== settings.mode
   for (const c of $('menu').querySelectorAll('[data-v]')) c.setAttribute('aria-pressed', String(settings[c.parentNode.dataset.set] === Number(c.dataset.v)))
   for (const b of $('menu').querySelectorAll('[data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === settings.mode && (!b.dataset.level || b.dataset.level === settings.level)))
+  // 백업 안 한 기록이 있으면 첫 화면에서 알린다(기록은 이 컴퓨터에만 있다)
+  const bkAt = Number(localStorage.getItem('clayshot-backup-at')) || 0, fresh = records.filter((r) => r.at > bkAt).length
+  $('bk').hidden = !fresh
+  $('bkText').textContent = `백업 안 한 기록 ${fresh}건. 이 컴퓨터에만 있어요`
   const cl = classesOf(roster), entry = $('entry')
   if (!cl.length) {
     entry.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: '수업 설정에서 반 명단을 먼저 넣어 주세요.' }))
@@ -150,6 +154,7 @@ function onMessage(id, raw) {
   if (m.t === 'pong') return meterPong(m.id)
   if (m.t === 'pick') {
     const r = session.pick(id, m.id)
+    if (!r.ok && r.why === 'taken') return askTransfer(id, m.id)
     r.ok ? sendSeat(id) : sendRoster(id)
     return renderLobby()
   }
@@ -314,6 +319,7 @@ function enterLobby() {
 $('back').addEventListener('click', () => {
   if (game && !confirm('사격 중이에요. 처음으로 가면 이 조의 기록은 저장되지 않아요. 갈까요?')) return
   game = null; zeroing = null; zeroQueue = []; range.setZeroView(null); range.setShowAim(false)
+  reqFor = null; $('req').hidden = true
   link?.close(); link = null; session = null
   hero.getAnimations().forEach((a) => a.cancel())
   stage.dataset.s = 'home'
@@ -350,6 +356,30 @@ function renderLobby() {
     return b
   }))
 }
+
+// 폰을 바꿔 들어온 학생: 다른 학생이 이름을 가로채지 않게 교사가 큰 화면에서 허락한다
+let reqFor = null
+function askTransfer(peer, sid) {
+  if (reqFor) sendRoster(reqFor.peer)   // 먼저 온 요청은 거절로 정리
+  const s = studentsOf(roster, pick.grade, pick.cls).find((x) => x.id === sid)
+  reqFor = { peer, sid }
+  $('reqText').textContent = `${s?.name ?? ''} 학생이 다른 폰으로 들어오려고 해요`
+  $('req').hidden = false
+}
+function answerTransfer(ok) {
+  const r = reqFor
+  reqFor = null; $('req').hidden = true
+  if (!r || !session) return
+  if (!ok) return sendRoster(r.peer)
+  const old = session.peerOf(r.sid)
+  session.transfer(r.sid, r.peer)
+  if (old) sendRoster(old)
+  rejoined(r.sid); sendSeat(r.peer)
+  renderLobby()
+}
+$('bkSave').addEventListener('click', () => saveBackup(panelCtx))
+$('reqOk').addEventListener('click', () => answerTransfer(true))
+$('reqNo').addEventListener('click', () => answerTransfer(false))
 
 function removeFromPad(sid) {
   const peer = session.peerOf(sid)

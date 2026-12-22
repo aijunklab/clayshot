@@ -75,3 +75,13 @@ test('again: 다 쏜 학생을 같은 조로 다시 쏘게 준비 상태로', ()
   assert.equal(s.statusOf('b'), null)
   assert.equal(s.canStart(), true)
 })
+
+test('폰 바꾸기: 새 폰이 같은 학생을 이어받고 상태는 그대로', () => {
+  const s = createSession({ students: [{ id: 'a', name: '가', squad: 'A' }, { id: 'b', name: '나', squad: 'A' }] })
+  s.pick('p1', 'a'); s.setZeroing('a', false)
+  assert.equal(s.pick('p2', 'a').why, 'taken')
+  s.transfer('a', 'p2')
+  assert.equal(s.peerOf('a'), 'p2')
+  assert.equal(s.studentOf('p1'), null)
+  assert.equal(s.statusOf('a'), 'ready')
+})

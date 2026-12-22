@@ -41,7 +41,8 @@ function render() {
   if (state.phase === 'pick') {
     $('names').replaceChildren(...(state.roster?.list ?? []).map((s) => {
       const b = document.createElement('button')
-      b.type = 'button'; b.textContent = s.label; b.disabled = s.taken; b.dataset.id = s.id
+      // 이미 들어간 이름도 누를 수 있다: 폰을 바꾼 학생이 선생님 허락을 받아 이어서 쏜다
+      b.type = 'button'; b.textContent = s.label; b.className = s.taken ? 'taken' : ''; b.dataset.id = s.id
       return b
     }))
   }
@@ -58,7 +59,7 @@ const makeLink = () => phoneLink({
     const m = sanitizeMessage(raw)
     if (!m) return
     if (m.t === 'ping') link.send({ t: 'pong', id: m.id })
-    else if (m.t === 'roster') { center = null; go('pick', { roster: m }) }
+    else if (m.t === 'roster') { center = null; go('pick', { roster: m, asking: false }) }
     else if (m.t === 'seat') {
       state.seat = m
       if (!m.turn) { center = null; go('wait') }
@@ -138,7 +139,9 @@ $('action').addEventListener('click', () => {
 $('names').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-id]')
   if (!b || b.disabled) return
+  if (b.className === 'taken' && !confirm('이 이름은 다른 폰으로 들어가 있어요. 폰을 바꿨다면 선생님께 허락을 받을까요?')) return
   turnOnSensor()
+  if (b.className === 'taken') { state.asking = true; render() }
   link.send({ t: 'pick', id: b.dataset.id })
   $('names').querySelectorAll('button').forEach((x) => (x.disabled = true))
 })

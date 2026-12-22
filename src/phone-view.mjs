@@ -9,7 +9,8 @@ const MISS_TIP = {
 
 const TINT_KO = { blue: '파랑', red: '빨강' }
 
-export function phoneView({ phase, shotsLeft = 2, result, seat, lv, coach, tint } = {}) {
+export function phoneView({ phase, shotsLeft = 2, result, seat, lv, coach, tint, asking } = {}) {
+  if (phase === 'pick' && asking) return { title: '허락 기다리는 중', body: '큰 화면에서 선생님이 [허락]을 누르면 이어서 쏠 수 있어요.' }
   // 1대1: 내 조준점 색을 먼저 알려 준다
   if (tint && phase === 'pull') return { title: `내 조준점은 ${TINT_KO[tint]}`, body: '곧 클레이가 나가요. 먼저 맞히면 1점, 1발이에요.' }
   if (tint && phase === 'flying') return { title: '쏘세요', body: `${TINT_KO[tint]} 조준점이 나예요. ${shotsLeft}발 남았어요.` }

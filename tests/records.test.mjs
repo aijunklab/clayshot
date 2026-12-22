@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sanitizeRecords, addRecords, toCsv, toBackup, fromBackup } from '../src/records.mjs'
+import { sanitizeRecords, addRecords, toCsv, toBackup, fromBackup, mergeRecords } from '../src/records.mjs'
 
 const r = (o) => ({ at: new Date(2026, 11, 22, 10, 5).getTime(), sid: '2-3-1', grade: 2, cls: 3, no: 1, name: '김서준', squad: 'A', mode: 'practice', level: 'normal', clays: 10, hits: 7, first: 5, score: 7, group: null, ...o })
 
@@ -50,4 +50,10 @@ test('자세·절차 %(코치 체크)는 있어도 없어도 되고 CSV에 칸�
   const csv = toCsv([r({ pose: 75 })], 'other').split('\n')
   assert.match(csv[0], /,탄착군cm,자세·절차%$/)
   assert.match(csv[1], /,7,,75$/)
+})
+
+test('백업 합치기: 같은 기록은 한 번만, 시간순', () => {
+  const a = r({ at: 1000 }), b = r({ at: 2000 }), c = r({ at: 1500, sid: '2-3-2', no: 2, name: '이하은' })
+  const m = mergeRecords([a, b], [b, c])
+  assert.deepEqual(m.map((x) => x.at), [1000, 1500, 2000])
 })

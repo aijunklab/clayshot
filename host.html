@@ -67,6 +67,9 @@
   .tabs .grade { color: var(--ink2); font-weight: 800; padding: .35cqw 1cqw; background: #fff; border-radius: 2cqw; box-shadow: 0 .2cqw .8cqw rgba(0,0,0,.06); margin-right: .4cqw; }
   .enterBtn { background: var(--ink2); color: #fff; font-weight: 700; font-size: 1.3cqw; padding: 1cqw 2.6cqw; border-radius: 3cqw; }
   .enterBtn:disabled { opacity: .35; cursor: not-allowed; }
+  .bk { position: absolute; right: 2.6cqw; bottom: 2.6cqw; display: flex; align-items: center; gap: .8cqw; font-size: 1.05cqw; color: var(--sub2); z-index: 4; }
+  .bk button { padding: .5cqw 1.1cqw; border-radius: .5cqw; background: #fff; color: var(--ink2); font-weight: 700; box-shadow: inset 0 0 0 1px #cfcfcf; }
+  .stage:not([data-s="home"]) .bk { display: none; }
   .empty { font-size: 1.15cqw; color: var(--sub2); }
   .empty button { margin-left: .6cqw; text-decoration: underline; text-underline-offset: .3cqw; color: var(--ink2); font-weight: 700; }
 
@@ -279,6 +282,9 @@
   .rfoot .pbtn { margin: 0; } .rfoot .pbtn:disabled { opacity: .35; cursor: not-allowed; }
   .rremove { color: #a0522d; font-size: 1cqw; text-decoration: underline; text-underline-offset: .25cqw; }
   #panelHost:has(.panel) ~ .toast { left: 25cqw; }
+  .req[hidden], .bk[hidden] { display: none; }
+  .req { position: absolute; right: 2.6cqw; top: 6.5cqw; display: flex; align-items: center; gap: .8cqw; background: #fff; color: var(--ink2); padding: .8cqw .8cqw .8cqw 1.4cqw; border-radius: .7cqw; font-size: 1.25cqw; font-weight: 600; box-shadow: 0 .4cqw 1.6cqw rgba(0,0,0,.25); z-index: 9; }
+  .req button { padding: .5cqw 1.2cqw; border-radius: .5cqw; font-weight: 700; background: #efece4; } .req #reqOk { background: var(--ink2); color: #fff; }
   .toast { position: absolute; left: 50%; top: 2cqw; transform: translateX(-50%); background: var(--ink2); color: #fff; padding: .7cqw 1.4cqw; border-radius: .6cqw; font-size: 1.1cqw; z-index: 9; }
   .meter { position: absolute; left: 1cqw; top: 50%; background: rgba(0,0,0,.6); color: #ddd; font-size: .9cqw; padding: .5cqw .8cqw; border-radius: .4cqw; z-index: 9; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01s !important; animation-duration: .01s !important; } }
@@ -314,6 +320,7 @@
     <div class="phone l"><div class="scr"><img src="assets/home-l.png" alt="큰 화면에서 클레이를 겨누는 장면"></div></div>
     <div class="phone r"><div class="scr"><img src="assets/home-r.png" alt="트랩하우스 위로 날아가는 클레이"></div></div>
     <div class="entry" id="entry"></div>
+    <div class="bk" id="bk" hidden><span id="bkText"></span><button type="button" id="bkSave">백업 파일 저장</button></div>
   </section>
 
   <section class="lobby" aria-label="사대 입장">
@@ -347,6 +354,7 @@
   <div class="call" id="call" hidden></div>
   <div id="panelHost"></div>
   <div class="toast" id="toast" hidden></div>
+  <div class="req" id="req" hidden><span id="reqText"></span><button type="button" id="reqOk">허락</button><button type="button" id="reqNo">아니요</button></div>
   <div class="meter" id="meter" hidden></div>
 </div>
 <script type="module" src="host.mjs"></script>

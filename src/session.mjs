@@ -28,6 +28,14 @@ export function createSession({ students, stations = 5 }) {
       return { ok: true, student: st }
     },
     unpick: release,
+    // 폰을 바꿔 들어옴(교사 허락): 영점·차례 상태는 두고 연결만 새 폰으로
+    transfer(sid, peerId) {
+      if (!byId.has(sid)) return
+      const old = peerBySid.get(sid), prev = sidByPeer.get(peerId)
+      if (prev && prev !== sid) release(prev)
+      if (old) sidByPeer.delete(old)
+      peerBySid.set(sid, peerId); sidByPeer.set(peerId, sid)
+    },
     rejoin: () => {},   // 고른 이름은 peerId에 묶여 있어 그대로 남는다
     studentOf: (peerId) => byId.get(sidByPeer.get(peerId)) ?? null,
     peerOf: (sid) => peerBySid.get(sid) ?? null,

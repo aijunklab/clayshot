@@ -1,6 +1,6 @@
 // 첫 화면 위 메뉴의 패널: 수업 설정, 순위, 기록과 평가지. 이름 같은 사용자 입력은 textContent로만 넣는다
 import { sanitizeRoster, classesOf, studentsOf, parseClassLines, autoSquads, balancedSquads, skillsFromRecords } from './roster.mjs'
-import { toCsv, toBackup, fromBackup } from './records.mjs'
+import { toCsv, toBackup, fromBackup, mergeRecords } from './records.mjs'
 import { personRanking, classRanking, weekStart } from './ranking.mjs'
 import { sanitizeSettings, COACH_ITEMS } from './settings.mjs'
 import { growthOf, chartSvg, LEVEL_KO } from './growth.mjs'
@@ -245,6 +245,12 @@ function rank(body, ctx) {
   draw()
 }
 
+// 백업 파일 저장: 기록 패널과 첫 화면 알림이 같이 쓴다. 저장한 시각을 남겨 알림을 끈다
+export function saveBackup(ctx) {
+  download(`클레이샷-백업-${today()}.json`, toBackup({ roster: ctx.getRoster(), records: ctx.getRecords(), settings: ctx.getSettings() }), 'application/json')
+  try { localStorage.setItem('clayshot-backup-at', String(Date.now())) } catch {}
+  ctx.onChange()
+}
 function download(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type }))
   el('a', { href: url, download: name }).click()
@@ -301,13 +307,21 @@ function recordFiles(body, ctx) {
   const recs = ctx.getRecords()
   const n = (m) => recs.filter((r) => r.mode === m).length
   const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true })
+  let replace = false
   file.addEventListener('change', async () => {
     const f = file.files[0]; file.value = ''
     if (!f) return
     const b = fromBackup(await f.text())
     if (!b) return ctx.toast('클레이샷 백업 파일이 아니에요.')
-    if (!confirm(`백업 파일의 명단 ${b.roster.length}명, 기록 ${b.records.length}건으로 지금 것을 바꿀까요? 지금 명단과 기록은 사라져요.`)) return
-    if (ctx.setRoster(b.roster) && ctx.setRecords(b.records)) { ctx.setSettings(sanitizeSettings({ ...ctx.getSettings(), ...b.settings })); ctx.toast('백업을 불러왔어요'); ctx.onChange(); closePanel() }
+    if (replace) {
+      if (!confirm(`백업 파일의 명단 ${b.roster.length}명, 기록 ${b.records.length}건으로 지금 것을 통째로 바꿀까요? 이 컴퓨터의 명단과 기록은 사라져요.`)) return
+      if (ctx.setRoster(b.roster) && ctx.setRecords(b.records)) { ctx.setSettings(sanitizeSettings({ ...ctx.getSettings(), ...b.settings })); ctx.toast('백업으로 바꿨어요'); ctx.onChange(); closePanel() }
+      return
+    }
+    // 합치기: 이 컴퓨터에 없는 학생과 기록만 더한다(같은 기록은 한 번만)
+    const ids = new Set(ctx.getRoster().map((x) => x.id)), before = ctx.getRecords().length
+    const merged = mergeRecords(ctx.getRecords(), b.records)
+    if (ctx.setRoster([...ctx.getRoster(), ...b.roster.filter((x) => !ids.has(x.id))]) && ctx.setRecords(merged)) { ctx.toast(`합쳤어요. 기록 ${merged.length - before}건이 더해졌어요`); ctx.onChange(); closePanel() }
   })
   body.append(
     el('p', { class: 'note', textContent: `기록 ${recs.length}건: 평가 ${n('eval')}, 스테이지 ${n('stage')}, 연습 ${n('practice')}, 영점사격 ${n('zero')}` }),
@@ -316,6 +330,8 @@ function recordFiles(body, ctx) {
     el('button', { type: 'button', class: 'pbtn', textContent: '평가 기록', onclick: () => download(`클레이샷-평가-${today()}.csv`, toCsv(recs, 'eval'), 'text/csv;charset=utf-8') }),
     el('button', { type: 'button', class: 'pbtn line', textContent: '연습·스테이지·영점 기록', onclick: () => download(`클레이샷-연습-${today()}.csv`, toCsv(recs, 'other'), 'text/csv;charset=utf-8') }),
     el('h3', { textContent: '다른 컴퓨터로 옮기기' }),
-    el('button', { type: 'button', class: 'pbtn line', textContent: '백업 파일 저장', onclick: () => download(`클레이샷-백업-${today()}.json`, toBackup({ roster: ctx.getRoster(), records: recs, settings: ctx.getSettings() }), 'application/json') }),
-    el('button', { type: 'button', class: 'pbtn line', textContent: '백업 파일 불러오기', onclick: () => file.click() }), file)
+    el('p', { class: 'note', textContent: '다른 컴퓨터에서 쏜 기록도 [합치기]로 이어 붙이면 성장 그래프가 이어져요.' }),
+    el('button', { type: 'button', class: 'pbtn line', textContent: '백업 파일 저장', onclick: () => saveBackup(ctx) }),
+    el('button', { type: 'button', class: 'pbtn line', textContent: '백업 파일 합치기', onclick: () => { replace = false; file.click() } }),
+    el('button', { type: 'button', class: 'pbtn line', textContent: '백업으로 통째로 바꾸기', onclick: () => { replace = true; file.click() } }), file)
 }
