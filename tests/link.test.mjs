@@ -43,7 +43,8 @@ test('relay aim overwrites instead of piling up', async () => {
   assert.equal(aims.at(-1).yaw, 0.099)
 })
 
-test('rejoin keeps peer id', async () => {
+// 새로고침한 핸드폰은 화면을 처음부터 다시 그려야 하니 큰 화면이 명단·자리를 다시 보낼 수 있게 알려 준다
+test('rejoin keeps peer id and tells the host again', async () => {
   const signal = createFakeSignal()
   const peers = []
   hostLink({ code: '123456', signal, rtc: deadRtc, onPeer: (id) => peers.push(id), onMessage() {} })
@@ -51,7 +52,7 @@ test('rejoin keeps peer id', async () => {
   await tick()
   phoneLink({ code: '123456', peerId: 'p1', signal, rtc: deadRtc, onMessage() {}, onMode() {}, setTimer: () => 0 })
   await tick(); await tick()
-  assert.deepEqual(peers, ['p1'])
+  assert.deepEqual(peers, ['p1', 'p1'])
 })
 
 test('host close removes its peers but keeps the room marker (rules only let it expire)', async () => {

@@ -1,5 +1,5 @@
 // 첫 화면 위 메뉴의 패널: 수업 설정, 순위, 기록과 평가지. 이름 같은 사용자 입력은 textContent로만 넣는다
-import { parseRoster, classesOf } from './roster.mjs'
+import { sanitizeRoster, classesOf, studentsOf, parseClassLines, autoSquads } from './roster.mjs'
 import { toCsv, toBackup, fromBackup } from './records.mjs'
 import { personRanking, classRanking, weekStart } from './ranking.mjs'
 import { sanitizeSettings } from './settings.mjs'
@@ -30,7 +30,7 @@ export function openPanel(kind, ctx, returnTo) {
   closePanel()
   const titles = { setup: '수업 설정', rank: '순위', records: '기록과 평가지' }
   const body = el('div')
-  const node = el('aside', { class: 'panel', role: 'dialog', 'aria-label': titles[kind] },
+  const node = el('aside', { class: 'panel' + (kind === 'setup' ? ' wide' : ''), role: 'dialog', 'aria-label': titles[kind] },
     el('button', { type: 'button', class: 'x', textContent: '닫기', onclick: closePanel }),
     el('h2', { textContent: titles[kind] }), body)
   const onKey = (e) => { if (e.key === 'Escape') closePanel() }
@@ -55,34 +55,9 @@ function setup(body, ctx) {
   const shots = el('select', { onchange: () => ctx.setSettings(sanitizeSettings({ ...ctx.getSettings(), shots: Number(shots.value) })) },
     [5, 10, 15, 25].map((n) => el('option', { value: n, textContent: `${n}개`, selected: n === s.shots })))
 
-  const summary = el('div', { class: 'note' })
-  const showSummary = () => {
-    const cl = classesOf(ctx.getRoster())
-    summary.textContent = cl.length ? '들어 있는 반: ' + cl.map((g) => `${g.grade}학년 ${g.classes.join(', ')}반`).join(' / ') : '아직 넣은 명단이 없어요.'
-  }
-  showSummary()
-  const area = el('textarea', { placeholder: '학년 반 번호 이름 [조]\n2 3 1 김서준 A\n2 3 2 이하은 A\n…\n엑셀이나 나이스 명렬표를 그대로 붙여 넣어도 돼요. 조를 안 쓰면 번호순으로 5명씩 나눠요.' })
-  const out = el('div')
-  let parsed = null
-  const read = () => {
-    parsed = parseRoster(area.value)
-    const cl = classesOf(parsed.students)
-    out.replaceChildren(
-      el('p', { class: 'note', textContent: parsed.students.length ? cl.map((g) => g.classes.map((c) => {
-        const list = parsed.students.filter((x) => x.grade === g.grade && x.cls === c)
-        return `${g.grade}학년 ${c}반 ${list.length}명, ${[...new Set(list.map((x) => x.squad))].sort().join('·')}조`
-      }).join(' / ')).join(' / ') : '읽은 학생이 없어요.' }),
-      ...parsed.errors.slice(0, 8).map((t) => el('p', { class: 'err', textContent: t })),
-      parsed.students.length ? el('button', { type: 'button', class: 'pbtn', textContent: '이 명단 저장', onclick: saveRoster }) : null)
-  }
-  // 같은 학년·반만 바꾸고 다른 반 명단은 그대로 둔다
-  const saveRoster = () => {
-    const keys = new Set(parsed.students.map((x) => `${x.grade}-${x.cls}`))
-    const kept = ctx.getRoster().filter((x) => !keys.has(`${x.grade}-${x.cls}`))
-    if (ctx.setRoster([...kept, ...parsed.students])) { ctx.toast('명단을 저장했어요'); area.value = ''; out.replaceChildren(); showSummary(); ctx.onChange() }
-  }
-
+  const roster = rosterEditor(ctx)
   body.append(
+    el('h3', { textContent: '반 명단' }), roster,
     el('h3', { textContent: '화면과 거리' }),
     num('widthM', '화면 폭 (m)', 0.1, 0.5, 10),
     num('distanceM', '사대 거리 (m)', 0.5, 1, 20),
@@ -90,10 +65,109 @@ function setup(body, ctx) {
     el('h3', { textContent: '경기' }),
     el('label', {}, '1인당 클레이', shots),
     num('pullDelay', '풀 신호 뒤 대기 (초)', 0.1, 0, 3),
-    el('label', {}, '트랩하우스 위에서만 콜', hold),
-    el('h3', { textContent: '반 명단' }),
-    summary, area,
-    el('button', { type: 'button', class: 'pbtn line', textContent: '명단 읽기', onclick: read }), out)
+    el('label', {}, '트랩하우스 위에서만 콜', hold))
+}
+
+// 반 하나씩 고치는 명단 칸: 위에 반 목록, 아래에 번호·이름·조 표. 엑셀에서 복사해 아무 이름 칸에 붙여 넣으면 줄이 채워진다
+const SQ = 'ABCDEF'
+function rosterEditor(ctx) {
+  const box = el('div', { class: 'roster' })
+  let ed = null   // { grade, cls, orig, rows }
+  const keyOf = (g, c) => `${g}-${c}`
+  const openClass = (g, c) => {
+    ed = g ? { grade: g, cls: c, orig: keyOf(g, c), rows: studentsOf(ctx.getRoster(), g, c).map(({ no, name, squad }) => ({ no, name, squad })) }
+      : { grade: ed?.grade ?? classesOf(ctx.getRoster())[0]?.grade ?? 1, cls: null, orig: null, rows: [] }
+    if (!ed.rows.length) ed.rows = [{ no: 1, name: '', squad: '' }]
+    draw()
+  }
+  const filled = () => ed.rows.filter((r) => r.name.trim())
+  const problems = () => {
+    const out = [], seen = new Map()
+    if (!(ed.cls >= 1 && ed.cls <= 30)) out.push('반을 1~30 사이 숫자로 써 주세요.')
+    for (const r of filled()) {
+      if (!(Number.isInteger(r.no) && r.no >= 1 && r.no <= 99)) out.push(`${r.name}: 번호를 1~99로 써 주세요.`)
+      else if (seen.has(r.no)) out.push(`${r.no}번이 두 명이에요 (${seen.get(r.no)}, ${r.name}).`)
+      seen.set(r.no, r.name)
+    }
+    if (!filled().length) out.push('학생 이름을 한 명 이상 넣어 주세요.')
+    return out
+  }
+  const meta = el('div', { class: 'rmeta' }), errs = el('div'), save = el('button', { type: 'button', class: 'pbtn' })
+  const refresh = () => {
+    const f = filled(), bySq = new Map()
+    for (const r of f) bySq.set(r.squad || '?', (bySq.get(r.squad || '?') ?? 0) + 1)
+    meta.replaceChildren(...[...bySq].sort().map(([s, n]) => el('span', { textContent: s === '?' ? `조 미정 ${n}` : `${s}조 ${n}` })))
+    const pr = problems()
+    errs.replaceChildren(...pr.slice(0, 3).map((t) => el('p', { class: 'err', textContent: t })))
+    save.textContent = ed.cls ? `${ed.grade}학년 ${ed.cls}반 ${f.length}명 저장` : '저장'
+    save.disabled = pr.length > 0
+    for (const tr of box.querySelectorAll('.rrow')) {
+      const r = ed.rows[tr.dataset.i]
+      tr.classList.toggle('dup', !!r?.name.trim() && f.filter((x) => x.no === r.no).length > 1)
+    }
+  }
+  const pasteAt = (i, text) => {
+    const got = parseClassLines(text)
+    if (!got.length) return false
+    ed.rows.splice(i, ed.rows.length - i, ...got)
+    draw(); return true
+  }
+  const draw = () => {
+    const classes = classesOf(ctx.getRoster()).flatMap((g) => g.classes.map((c) => [g.grade, c]))
+    const chips = el('div', { class: 'rchips' },
+      classes.map(([g, c]) => el('button', { type: 'button', 'aria-pressed': String(ed?.orig === keyOf(g, c)), onclick: () => openClass(g, c) },
+        `${g}학년 ${c}반`, el('small', { textContent: `${studentsOf(ctx.getRoster(), g, c).length}명` }))),
+      el('button', { type: 'button', class: 'add', 'aria-pressed': String(!!ed && !ed.orig), onclick: () => openClass(null) }, '+ 새 반'))
+    if (!ed) return box.replaceChildren(chips, el('p', { class: 'note', textContent: '위에서 반을 고르거나 새 반을 만드세요.' }))
+    const gradeSel = el('select', { 'aria-label': '학년', onchange: () => { ed.grade = Number(gradeSel.value); refresh() } },
+      [1, 2, 3, 4, 5, 6].map((g) => el('option', { value: g, textContent: g, selected: g === ed.grade })))
+    const clsIn = el('input', { type: 'number', min: 1, max: 30, value: ed.cls ?? '', placeholder: '반', 'aria-label': '반', oninput: () => { ed.cls = Number(clsIn.value) || null; refresh() } })
+    const rows = ed.rows.map((r, i) => {
+      const no = el('input', { type: 'number', min: 1, max: 99, value: r.no, 'aria-label': `${i + 1}번째 줄 번호`, oninput: () => { r.no = Number(no.value); refresh() } })
+      const name = el('input', { type: 'text', maxLength: 20, value: r.name, placeholder: i === 0 ? '이름 (엑셀에서 복사해 붙여 넣어도 돼요)' : '이름', 'aria-label': `${i + 1}번째 줄 이름`,
+        oninput: () => { r.name = name.value; refresh() },
+        onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addRow(i + 1) } } })
+      for (const x of [no, name]) x.addEventListener('paste', (e) => { const t = e.clipboardData.getData('text'); if (/[\n\t]/.test(t.trim()) && pasteAt(i, t)) e.preventDefault() })
+      const sq = el('select', { 'aria-label': `${i + 1}번째 줄 조`, onchange: () => { r.squad = sq.value; refresh() } },
+        el('option', { value: '', textContent: '-' }), [...SQ].map((s) => el('option', { value: s, textContent: s, selected: s === r.squad })))
+      const del = el('button', { type: 'button', class: 'rdel', textContent: '×', 'aria-label': `${r.name || i + 1 + '번째 줄'} 지우기`, onclick: () => { ed.rows.splice(i, 1); if (!ed.rows.length) ed.rows.push({ no: 1, name: '', squad: '' }); draw() } })
+      const tr = el('div', { class: 'rrow' }, no, name, sq, del); tr.dataset.i = i
+      return tr
+    })
+    const addRow = (at) => {
+      ed.rows.splice(at, 0, { no: Math.max(0, ...ed.rows.map((x) => x.no || 0)) + 1, name: '', squad: ed.rows[at - 1]?.squad ?? '' })
+      draw(); box.querySelectorAll('.rrow input[type=text]')[at]?.focus()
+    }
+    box.replaceChildren(chips,
+      el('div', { class: 'rhead' }, el('label', { class: 'rcls' }, gradeSel, '학년', clsIn, '반'), meta),
+      el('div', { class: 'rtable' }, el('div', { class: 'rrow th' }, el('span', { textContent: '번호' }), el('span', { textContent: '이름' }), el('span', { textContent: '조' }), el('span')), rows),
+      el('div', { class: 'rtools' },
+        el('button', { type: 'button', class: 'pbtn line', textContent: '+ 학생 추가', onclick: () => addRow(ed.rows.length) }),
+        el('button', { type: 'button', class: 'pbtn line', textContent: '번호순 5명씩 조 나누기', onclick: () => { const done = autoSquads(filled()); ed.rows = done.length ? done : ed.rows; draw() } })),
+      errs,
+      el('div', { class: 'rfoot' }, save, ed.orig ? el('button', { type: 'button', class: 'rremove', textContent: '이 반 지우기', onclick: removeClass }) : null))
+    refresh()
+  }
+  save.addEventListener('click', () => {
+    if (problems().length) return
+    const key = keyOf(ed.grade, ed.cls)
+    if (key !== ed.orig && studentsOf(ctx.getRoster(), ed.grade, ed.cls).length && !confirm(`이미 있는 ${ed.grade}학년 ${ed.cls}반 명단을 이 명단으로 바꿀까요?`)) return
+    // 조를 비워 둔 학생만 번호순 5명씩으로 채운다
+    const f = filled(), auto = autoSquads(f)
+    const list = sanitizeRoster(f.map((r, i) => ({ grade: ed.grade, cls: ed.cls, no: r.no, name: r.name, squad: r.squad || auto[i].squad })))
+    const kept = ctx.getRoster().filter((s) => keyOf(s.grade, s.cls) !== key && keyOf(s.grade, s.cls) !== ed.orig)
+    if (!ctx.setRoster([...kept, ...list])) return
+    ctx.toast(`${ed.grade}학년 ${ed.cls}반 ${list.length}명을 저장했어요`)
+    openClass(ed.grade, ed.cls); ctx.onChange()
+  })
+  function removeClass() {
+    const [g, c] = ed.orig.split('-').map(Number)
+    if (!confirm(`${g}학년 ${c}반 명단을 지울까요? 이미 저장된 기록은 남아요.`)) return
+    if (ctx.setRoster(ctx.getRoster().filter((s) => keyOf(s.grade, s.cls) !== ed.orig))) { ed = null; draw(); ctx.onChange() }
+  }
+  const first = classesOf(ctx.getRoster())[0]
+  first ? openClass(first.grade, first.classes[0]) : openClass(null)
+  return box
 }
 
 function rank(body, ctx) {

@@ -56,3 +56,23 @@ export function classesOf(students) {
 export const studentsOf = (students, grade, cls) => students.filter((s) => s.grade === grade && s.cls === cls).sort((a, b) => a.no - b.no)
 
 export const squadsOf = (list) => [...new Set(list.map((s) => s.squad))].sort()
+
+// 한 반 편집 칸에 붙여 넣은 글: "번호 이름 [조]", "이름"만, 또는 "학년 반 번호 이름 [조]" 모두 받는다
+export function parseClassLines(text) {
+  const out = []
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const f = line.trim().split(/[\t,]+|\s+/).filter(Boolean)
+    if (!f.length || f.includes('이름')) continue
+    const nums = f.findIndex((x) => !/^\d+$/.test(x))
+    if (nums < 0) continue
+    const no = nums >= 3 ? Number(f[2]) : nums >= 1 ? Number(f[0]) : (out.at(-1)?.no ?? 0) + 1
+    const sq = (f[nums + 1] ?? '').toUpperCase()
+    out.push({ no, name: f[nums].slice(0, 20), squad: sq.length === 1 && SQUADS.includes(sq) ? sq : '' })
+  }
+  return out
+}
+
+export function autoSquads(rows) {
+  const rank = new Map([...rows].sort((a, b) => a.no - b.no).map((r, i) => [r, i]))
+  return rows.map((r) => ({ ...r, squad: SQUADS[Math.min(SQUADS.length - 1, Math.floor(rank.get(r) / PER_SQUAD))] }))
+}

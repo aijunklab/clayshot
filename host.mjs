@@ -147,6 +147,13 @@ function onMessage(id, raw) {
     range.setAim(anglesToScreen(toScreenAngles(sid, lastRaw), geo))
   } else if (m.t === 'calib') {
     if (!session.isCurrent(sid)) return
+    if (game && settings.mode === 'zero') {
+      // 영점사격 모드는 차례마다 영점을 쏘니 따로 맞출 필요가 없다
+      session.setZeroing(sid, false)
+      if (sid === game.active) startZero(sid)
+      else { send(sid, { t: 'state', phase: 'wait' }); if (!game.active && !zeroing) nextTurn() }
+      return renderCard()
+    }
     if (game && sid === game.active && range.flying()) game.voidClay = true   // 쏘던 중 다시 연결됨: 그 클레이는 무효
     enqueueZero(sid)
   } else if (m.t === 'fire') {
@@ -156,7 +163,26 @@ function onMessage(id, raw) {
       const r = range.fire()
       if (r && !r.hit) game.lastMiss = r.missM
     }
-  } else if (m.t === 'ready' && game && sid === game.active && !zeroing && settings.mode !== 'zero') callFor(sid)
+  } else if (m.t === 'ready' && game && sid === game.active && !zeroing && !game.busy && session.statusOf(sid) === 'ready' && settings.mode !== 'zero') callFor(sid)
+}
+
+// 새로고침·화면 꺼짐으로 다시 붙은 학생: 폰이 영점을 잃었으니 다시 맞출 때까지 차례에서 뺀다
+function rejoined(sid) {
+  const s = session.statusOf(sid)
+  if (!session.isCurrent(sid) || !s || s === 'done') return
+  zeroQueue = zeroQueue.filter((x) => x !== sid)
+  if (zeroing?.sid === sid) cancelZero()
+  session.setZeroing(sid, true); zeroFits.delete(sid)
+  if (game?.active === sid) {
+    if (range.flying()) game.voidClay = true
+    else { endTurn(); nextTurn() }
+  }
+  renderLobby(); renderCard()
+}
+function endTurn() { game.active = null; game.turnOpen = false; aimOwner = null; range.setShowAim(false) }
+function cancelZero() {
+  if (!zeroing) return
+  zeroing = null; range.setZeroView(null); aimOwner = game?.active ?? null
 }
 
 // ---------- 영점: 큰 화면 하나라 한 명씩 차례로 ----------
@@ -168,6 +194,7 @@ function toScreenAngles(sid, a) {
 }
 const uvToPx = ({ u, v }) => ({ px: ((u + 1) / 2) * 1920, py: ((1 - v) / 2) * 1080 })
 function enqueueZero(sid) {
+  if ((game && !game.per.has(sid)) || session.statusOf(sid) === 'done') return send(sid, { t: 'state', phase: 'wait' })
   session.setZeroing(sid, true)
   zeroFits.delete(sid)
   if (zeroing?.sid === sid) return startZero(sid)
@@ -189,7 +216,9 @@ function startZero(sid) {
   renderLobby()
 }
 function zeroShot() {
-  const z = zeroing, t = screenToAngles(z.targets[z.i], geo), hitAt = toScreenAngles(z.sid, lastRaw)
+  const z = zeroing
+  if (z.i >= 3) return   // 결과를 보여 주는 동안 더 쏜 것
+  const t = screenToAngles(z.targets[z.i], geo), hitAt = toScreenAngles(z.sid, lastRaw)
   z.samples.push({ a: { ...lastRaw }, t })
   z.marks.push(uvToPx(anglesToScreen(hitAt, geo)))
   callout(`${Math.round(onScreenCm(geo, t, hitAt))}cm`, '', 900)
@@ -203,6 +232,7 @@ function zeroShot() {
     callout(`영점 완료, 탄착군 ${cm}cm`, 'hit', 2400)
   } else callout(Number.isFinite(cm) ? `탄착이 ${cm}cm로 흩어졌어요. 영점 다시` : '영점 다시', '', 2400)
   setTimeout(() => {
+    if (zeroing !== z) return   // 그 사이 취소됨(학생 빼기, 다음 조, 처음으로)
     zeroing = null; aimOwner = game?.active ?? null; range.setZeroView(null)
     if (game && settings.mode === 'zero') return finishZeroRound(z.sid, fit.ok)
     if (fit.ok) { session.setZeroing(z.sid, false); send(z.sid, { t: 'state', phase: 'wait' }) }
@@ -231,7 +261,7 @@ function enterLobby() {
   $('qr').innerHTML = `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="핸드폰 접속 QR"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#111"/></svg>`
   $('code').textContent = code
   $('modeNote').textContent = `${clsLabel}, ${modeLabel(settings)} 모드`
-  link = hostLink({ code, signal, onPeer: (id) => (session.studentOf(id) ? sendSeat(id) : sendRoster(id)), onMessage })
+  link = hostLink({ code, signal, onPeer: (id) => { const st = session.studentOf(id); if (!st) return sendRoster(id); rejoined(st.id); sendSeat(id) }, onMessage })
   if (local) window.__host = { code, session: () => session, game: () => game }
   range.setOptions(practiceOpts())
   // 큰 클레이가 돌며 작아져 트랩하우스 안으로 들어가고, 그 자리에 사격장이 열린다
@@ -280,7 +310,9 @@ function renderLobby() {
         if (game || !confirm(`${p.name}을(를) 사대에서 뺄까요? 핸드폰에 명단이 다시 떠요.`)) return
         const peer = session.peerOf(p.sid)
         zeroQueue = zeroQueue.filter((x) => x !== p.sid)
+        if (zeroing?.sid === p.sid) cancelZero()
         session.unpick(p.sid)
+        pumpZero()
         if (peer) sendRoster(peer)
         renderLobby()
       })
@@ -291,6 +323,7 @@ function renderLobby() {
 
 $('nextBtn').addEventListener('click', () => {
   if (game) return
+  cancelZero()
   session.next()
   zeroQueue = []; zeroFits.clear(); lastResult = new Map()
   for (const s of studentsOf(roster, pick.grade, pick.cls)) { const p = session.peerOf(s.id); if (p) sendSeat(p) }
@@ -309,12 +342,14 @@ function startGame() {
   for (const sid of order) send(sid, { t: 'state', phase: 'wait' })
   stage.dataset.s = 'game'
   renderCard()
-  setTimeout(() => { game && (game.busy = false); nextTurn() }, 1400)
+  setTimeout(() => { if (!game) return; game.busy = false; nextTurn() }, 1400)
 }
 
 function nextTurn() {
   if (!game || zeroing || game.busy) return
   if (zeroQueue.length) return pumpZero()
+  if (game.turnOpen && session.statusOf(game.active) === 'ready') return beginTurn(game.active)
+  if (game.turnOpen) endTurn()
   const { order } = game
   for (let k = 1; k <= order.length; k++) {
     const i = (game.idx + k) % order.length, sid = order[i]
@@ -322,15 +357,18 @@ function nextTurn() {
     game.idx = i
     return beginTurn(sid)
   }
-  if (order.every((sid) => session.statusOf(sid) === 'done' || session.statusOf(sid) === null)) finishSquad()
+  if (order.every((sid) => session.statusOf(sid) === 'done' || session.statusOf(sid) === null)) return finishSquad()
+  const waiting = order.filter((sid) => session.statusOf(sid) === 'zeroing').map(nameOf)
+  $('pillTurn').textContent = `${waiting.join(', ')} 영점 기다리는 중. 이름을 누르면 건너뛰어요`
 }
 
 function beginTurn(sid) {
   const p = game.per.get(sid)
-  game.active = sid; game.shotsThisClay = 0; game.voidClay = false; game.lastMiss = null
+  game.active = sid; game.turnOpen = true; game.shotsThisClay = 0; game.voidClay = false; game.lastMiss = null
   aimOwner = sid; aimFilter.reset()
   range.setOptions(settings.mode === 'eval' ? EVAL_LEVEL : settings.mode === 'stage' ? stageParams(p.run.state().stage) : practiceOpts())
-  for (const o of game.order) if (o !== sid && session.statusOf(o) !== null) send(o, { t: 'state', phase: 'wait' })
+  // 영점을 다시 맞춰야 하는 학생 폰은 그대로 둔다(대기로 바꾸면 영점을 못 맞춘다)
+  for (const o of game.order) if (o !== sid && ['ready', 'done'].includes(session.statusOf(o))) send(o, { t: 'state', phase: 'wait' })
   $('pillTurn').textContent = `${padOf(sid)}번 사대 차례`
   renderCard()
   if (settings.mode === 'zero') { range.setShowAim(false); return startZero(sid) }
@@ -353,7 +391,7 @@ function callFor(sid) {
   const dir = settings.mode === 'eval' ? p.dirs[p.clays] : ['left', 'center', 'right'][Math.floor(Math.random() * 3)]
   setTimeout(() => {
     pulling = false
-    if (!game || game.active !== sid || range.flying()) return
+    if (!game || game.active !== sid || range.flying() || zeroing || session.statusOf(sid) !== 'ready') return
     range.launch(dir, Math.random, performance.now())
     sound?.toss()
     send(sid, { t: 'state', phase: 'flying' })
@@ -363,7 +401,7 @@ function callFor(sid) {
 range.onResolve((r) => {
   if (!game?.active || zeroing) return
   const sid = game.active, p = game.per.get(sid)
-  game.busy = true
+  game.busy = true; game.turnOpen = false
   if (game.voidClay) {
     callout('연결이 끊겨 이 클레이는 무효예요', '', 1800)
   } else {
@@ -389,6 +427,8 @@ range.onResolve((r) => {
 })
 
 function finishZeroRound(sid, ok) {
+  session.setZeroing(sid, false)
+  game.turnOpen = false
   const p = game.per.get(sid)
   p.rounds++; p.res.push(ok)
   if (ok) p.hits++
@@ -415,9 +455,13 @@ function finishSquad() {
   records = addRecords(records, recs)
   const saved = store('records', records)
   for (const sid of game.order) send(sid, { t: 'state', phase: 'wait' })
+  // 경기 중 들어온 학생은 이제 사대에서 영점
+  for (const p of session.pads()) if (p.status === 'zeroing' && !game.per.has(p.sid)) send(p.sid, { t: 'state', phase: 'calib' })
   game = null; aimOwner = null
   range.setShowAim(false)
+  const s = session
   setTimeout(() => {
+    if (session !== s || game) return
     stage.dataset.s = 'lobby'
     renderLobby()
     if (saved) toast(`${session.current()}조 끝. 기록을 저장했어요.`)
@@ -441,6 +485,8 @@ function renderCard() {
   const cells = game.order.map((sid) => {
     const p = game.per.get(sid), st = document.createElement('div')
     st.className = 'st' + (sid === game.active ? ' now' : '') + (session.statusOf(sid) === 'done' ? ' fin' : '')
+    st.dataset.sid = sid
+    if (session.statusOf(sid) !== 'done') st.title = '눌러서 이 학생 차례 끝내기'
     const who = document.createElement('div'); who.className = 'who'
     who.append(Object.assign(document.createElement('b'), { textContent: padOf(sid) }), nameOf(sid), Object.assign(document.createElement('small'), { textContent: settings.mode === 'stage' ? p.run.state().score : p.hits }))
     const boxes = document.createElement('div'); boxes.className = 'boxes'
@@ -460,6 +506,19 @@ function renderCard() {
   tot.append(n, t)
   card.replaceChildren(...cells, tot)
 }
+
+$('card').addEventListener('click', (e) => {
+  const sid = e.target.closest('[data-sid]')?.dataset.sid
+  const s = sid && session?.statusOf(sid)
+  if (!game || !s || s === 'done' || !confirm(`${nameOf(sid)} 차례를 여기서 끝낼까요? 지금까지 쏜 기록만 남아요.`)) return
+  zeroQueue = zeroQueue.filter((x) => x !== sid)
+  if (zeroing?.sid === sid) cancelZero()
+  session.setDone(sid)
+  send(sid, { t: 'state', phase: 'wait' })
+  if (game.active === sid && range.flying()) game.voidClay = true
+  else { if (game.active === sid) endTurn(); if (!game.busy && !zeroing) nextTurn() }
+  renderCard()
+})
 
 // ---------- 연결 확인(개발용) ----------
 let pingId = 0

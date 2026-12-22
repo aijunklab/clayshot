@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseRoster, sanitizeRoster, classesOf, studentsOf, squadsOf } from '../src/roster.mjs'
+import { parseClassLines, autoSquads, parseRoster, sanitizeRoster, classesOf, studentsOf, squadsOf } from '../src/roster.mjs'
 
 test('붙여넣은 명단을 학생으로 바꾸고 조가 없으면 5명씩 나눈다', () => {
   const text = '학년\t반\t번호\t이름\n2\t3\t1\t김서준\n' + [2, 3, 4, 5, 6, 7].map((n) => `2\t3\t${n}\t학생${n}`).join('\n')
@@ -33,4 +33,19 @@ test('학년별 반 목록, 반 학생, 조', () => {
   assert.deepEqual(classesOf(students), [{ grade: 1, classes: [5] }, { grade: 2, classes: [1, 3] }])
   assert.deepEqual(studentsOf(students, 2, 3).map((s) => s.name), ['라', '가'])
   assert.deepEqual(squadsOf(studentsOf(students, 2, 3)), ['A', 'B'])
+})
+
+test('한 반 명단 칸에 붙여 넣은 줄을 번호·이름·조로 읽는다', () => {
+  const r = parseClassLines('번호\t이름\n1\t김서준\tB\n2 이하은\n최민수\n\n2\t3\t7\t박지호')
+  assert.deepEqual(r, [
+    { no: 1, name: '김서준', squad: 'B' },
+    { no: 2, name: '이하은', squad: '' },
+    { no: 3, name: '최민수', squad: '' },
+    { no: 7, name: '박지호', squad: '' },
+  ])
+})
+
+test('조는 번호순으로 5명씩 다시 나눈다', () => {
+  const rows = [6, 1, 2, 3, 4, 5].map((no) => ({ no, name: 'x' + no, squad: 'C' }))
+  assert.deepEqual(autoSquads(rows).map((r) => `${r.no}${r.squad}`), ['6B', '1A', '2A', '3A', '4A', '5A'])
 })

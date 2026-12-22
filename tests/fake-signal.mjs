@@ -25,7 +25,7 @@ export function createFakeSignal() {
 export function deadRtc() {
   return {
     createDataChannel: () => ({ readyState: 'connecting', send() {}, close() {} }),
-    createOffer: async () => ({ type: 'offer', sdp: 'o' }),
+    createOffer: async () => ({ type: 'offer', sdp: 'o' + Math.random() }),   // 실제 offer처럼 매번 다르다
     createAnswer: async () => ({ type: 'answer', sdp: 'a' }),
     setLocalDescription: async () => {},
     setRemoteDescription: async () => {},
@@ -44,7 +44,7 @@ export function controllableRtc() {
     const pc = {
       chans,
       createDataChannel: (label) => (chans[label] = { label, readyState: 'connecting', sent: [], send(d) { this.sent.push(JSON.parse(d)) }, close() {} }),
-      createOffer: async () => ({ type: 'offer', sdp: 'o' }),
+      createOffer: async () => ({ type: 'offer', sdp: 'o' + Math.random() }),   // 실제 offer처럼 매번 다르다
       createAnswer: async () => ({ type: 'answer', sdp: 'a' }),
       setLocalDescription: async () => {}, setRemoteDescription: async () => {}, addIceCandidate: async () => {}, close() {},
       open() { for (const c of Object.values(chans)) { c.readyState = 'open'; c.onopen?.() } },

@@ -78,7 +78,7 @@ export function hostLink({ code, signal, rtc = rtcFactory, onPeer, onMessage }) 
     const pc = rtc()
     const ch = channelsOf(pc)
     const p = old || { relayOffs: [], direct: false }
-    Object.assign(p, { at: offer.at, pc, ch, pcOffs: [], direct: false })
+    Object.assign(p, { sdp: offer.sdp, pc, ch, pcOffs: [], direct: false })
     peers.set(id, p)
     for (const c of Object.values(ch)) c.onmessage = (e) => { const m = parse(e); if (m) onMessage(id, m) }
     ch.ctl.onopen = () => { p.direct = true }
@@ -100,14 +100,14 @@ export function hostLink({ code, signal, rtc = rtcFactory, onPeer, onMessage }) 
         if (up.aim && JSON.stringify(up.aim) !== lastAim) { lastAim = JSON.stringify(up.aim); onMessage(id, up.aim) }
         newItems(seen, up.ev, (m) => onMessage(id, m))
       }))
-      onPeer(id)
     }
+    onPeer(id)   // 다시 붙은 핸드폰(새로고침 등)도 화면을 처음부터 그리도록 매번 알린다
   }
 
   const off = signal.watch(`${base}/peers`, (all) => {
     for (const [id, v] of Object.entries(all || {})) {
       if (id.length > 24 || !v?.offer?.sdp) continue
-      if (peers.get(id)?.at !== v.offer.at) connect(id, v.offer)
+      if (peers.get(id)?.sdp !== v.offer.sdp) connect(id, v.offer)   // 같은 밀리초에 다시 붙어도 새 접속으로 본다
     }
   })
 
