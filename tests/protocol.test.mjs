@@ -25,3 +25,22 @@ test('accepts state with known phase only', () => {
 test('accepts pull state', () => assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'pull' }), { t: 'state', phase: 'pull' }))
 test('accepts aim state (host sends the shooter back to aiming)', () => assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'aim' }), { t: 'state', phase: 'aim' }))
 test('accepts zero state', () => assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'zero' }), { t: 'state', phase: 'zero' }))
+
+test('명단 메시지: 60명까지, 이름표 30자까지', () => {
+  const list = (n, label = '1번 김서준') => Array.from({ length: n }, (_, i) => ({ id: `2-3-${i + 1}`, label, taken: false }))
+  assert.equal(sanitizeMessage({ t: 'roster', cls: '2학년 3반', list: list(60) }).list.length, 60)
+  assert.equal(sanitizeMessage({ t: 'roster', cls: '2학년 3반', list: list(61) }), null)
+  assert.equal(sanitizeMessage({ t: 'roster', cls: '2학년 3반', list: list(1, 'x'.repeat(31)) }), null)
+  assert.equal(sanitizeMessage({ t: 'roster', cls: '2학년 3반', list: [{ id: 1, label: 'a', taken: false }] }), null)
+})
+
+test('이름 고르기와 자리 메시지', () => {
+  assert.deepEqual(sanitizeMessage({ t: 'pick', id: '2-3-1', x: 1 }), { t: 'pick', id: '2-3-1' })
+  assert.equal(sanitizeMessage({ t: 'pick', id: 'x'.repeat(13) }), null)
+  const seat = { t: 'seat', name: '김서준', squad: 'A', pad: 2, turn: true, note: '' }
+  assert.deepEqual(sanitizeMessage(seat), seat)
+  assert.deepEqual(sanitizeMessage({ ...seat, pad: null, turn: false }).pad, null)
+  assert.equal(sanitizeMessage({ ...seat, pad: 7 }), null)
+  assert.equal(sanitizeMessage({ ...seat, note: 'x'.repeat(41) }), null)
+  assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'wait' }), { t: 'state', phase: 'wait' })
+})

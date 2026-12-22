@@ -20,3 +20,12 @@ test('zero tells to aim the phone itself at the target', () => {
   assert.match(v.title, /영점사격 2\/3/)
   assert.match(v.body, /표적/)
 })
+
+test('이름 고르기, 대기, 차례 화면', () => {
+  assert.equal(phoneView({ phase: 'pick' }).title, '내 이름 고르기')
+  assert.equal(phoneView({ phase: 'wait', seat: { squad: 'B', note: '' } }).title, 'B조 대기 중')
+  assert.equal(phoneView({ phase: 'wait', seat: { squad: 'B', note: '1번 사대 차례' } }).body, '1번 사대 차례')
+  const t = phoneView({ phase: 'turn', seat: { pad: 2 } })
+  assert.equal(t.title, '2번 사대로 가세요')
+  assert.equal(t.button, '사대에 섰어요')
+})

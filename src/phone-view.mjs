@@ -1,6 +1,9 @@
 // 핸드폰 화면에 무엇을 쓸지. 화면 하나에 제목·설명·큰 버튼 하나
-export function phoneView({ phase, shotsLeft = 2, result } = {}) {
+export function phoneView({ phase, shotsLeft = 2, result, seat } = {}) {
   switch (phase) {
+    case 'pick': return { title: '내 이름 고르기', body: '이 반 명단이에요. 내 번호와 이름을 누르세요.' }
+    case 'wait': return { title: `${seat?.squad ?? ''}조 대기 중`, body: seat?.note || '차례가 오면 진동이 울려요. 화면을 꺼 두어도 돼요.' }
+    case 'turn': return { title: `${seat?.pad}번 사대로 가세요`, body: '사대에 서서 영점을 짧게 다시 맞춰요.', button: '사대에 섰어요' }
     case 'perm': return { title: '핸드폰이 총이 됩니다', body: '기울이면 큰 화면의 조준점이 움직여요. 먼저 센서를 켜 주세요.', button: '센서 켜기' }
     case 'nosensor': return { title: '조준 센서가 없어요', body: '이 기기는 조준 센서를 쓸 수 없어요. 선생님께 말하고 예비 기기를 쓰세요.' }
     case 'calib': return { title: '영점 맞추기', body: '총처럼 들고 큰 화면의 트랩하우스 위를 겨눈 채로 누르세요. 클레이가 나오는 네모난 기계 집이에요.', button: '트랩하우스 위를 겨눴어요' }
