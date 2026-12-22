@@ -76,3 +76,10 @@ test('result의 빗나간 방향과 me의 코치 의견은 있어도 없어도 �
   const me = { t: 'me', head: 'a', big: '1%', sub: 's', days: [], bests: [], coach: '코치 의견: 따라가기 2번 다시' }
   assert.deepEqual(sanitizeMessage(me), me)
 })
+
+test('state: 1대1이면 발 수와 내 조준점 색이 붙는다', () => {
+  assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'flying', shots: 1, tint: 'blue' }), { t: 'state', phase: 'flying', shots: 1, tint: 'blue' })
+  assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'wait' }), { t: 'state', phase: 'wait' })
+  assert.equal(sanitizeMessage({ t: 'state', phase: 'flying', tint: 'pink' }), null)
+  assert.equal(sanitizeMessage({ t: 'state', phase: 'flying', shots: 3 }), null)
+})

@@ -173,6 +173,7 @@
   .boxes i.x::before, .boxes i.x::after { content: ''; position: absolute; left: 18%; right: 18%; top: 50%; height: .22cqw; background: #1a1a1a; border-radius: 1px; }
   .boxes i.x::before { transform: rotate(45deg); } .boxes i.x::after { transform: rotate(-45deg); }
   .boxes i.o::before { content: ''; position: absolute; inset: 22% 24%; border: .2cqw solid #9a948a; border-radius: 50%; }
+  .st.blue { box-shadow: inset 0 .6cqw 0 #2f6bff; } .st.red { box-shadow: inset 0 .6cqw 0 #ff3b5c; }
   .st.now { background: #161616; color: #fff; } .st.now .who b { color: #9a9a9a; }
   .st.now .boxes { border-color: #555; } .st.now .boxes i { border-color: #3a3a3a; }
   .st.now .boxes i.x::before, .st.now .boxes i.x::after { background: #fff; } .st.now .boxes i.o::before { border-color: #777; }
@@ -299,6 +300,10 @@
       <div class="opt" data-show="practice"><span>1인당 클레이</span><div class="chips" data-set="shots" data-opts="5,10,15,25" data-unit="개"></div></div>
       <button type="button" role="radio" data-mode="stage">스테이지<small>단계를 깨며 점수 겨루기. 갈수록 빠르고 빡빡해요</small></button>
       <button type="button" role="radio" data-mode="eval">평가<small>모두 같은 조건, 클레이당 2발, 기록 저장</small></button>
+      <button type="button" role="radio" data-mode="team">조별 대결<small>조마다 같은 조건(보통)으로 쏘고, 조 평균 명중률로 순위</small></button>
+      <div class="opt" data-show="team"><span>1인당 클레이</span><div class="chips" data-set="teamClays" data-opts="3,5,10" data-unit="개"></div></div>
+      <button type="button" role="radio" data-mode="duel">1대1 (시험판)<small>두 명이 같은 클레이를 함께 노려요. 먼저 맞히면 1점</small></button>
+      <div class="opt" data-show="duel"><span>클레이</span><div class="chips" data-set="duelClays" data-opts="5,10" data-unit="개"></div></div>
       <div class="opt" data-show="eval"><span>라운드</span><div class="chips" data-set="evalRounds" data-opts="1,2,3,4" data-unit="라운드"></div><span>라운드당 클레이</span><div class="chips" data-set="evalClays" data-opts="5,10,15,25" data-unit="개"></div></div>
     </div>
     <h1 class="title" aria-label="클레이샷"><span>클</span><span>레</span><span>이</span><span>샷</span></h1>

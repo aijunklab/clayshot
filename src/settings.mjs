@@ -10,9 +10,9 @@ export const withLevel = (s, level) => ({ ...s, level, ...levelValues(level) })
 
 // 기다리는 학생(다음 차례)이 지금 쏘는 친구를 보며 누르는 체크 항목. 교사가 수업 설정에서 고친다
 export const COACH_ITEMS = Object.freeze(['견착하고 멈췄나요', '풀 뒤 서두르지 않고 따라갔나요', '총구를 앞쪽으로 유지했나요'])
-export const DEFAULT_SETTINGS = Object.freeze(withLevel({ widthM: 1.4, distanceM: 3.5, pullDelay: 1.15, holdCheck: true, mode: 'practice', shots: 10, evalRounds: 1, evalClays: 10, coachItems: COACH_ITEMS, lastClass: null }, 'normal'))
+export const DEFAULT_SETTINGS = Object.freeze(withLevel({ widthM: 1.4, distanceM: 3.5, pullDelay: 1.15, holdCheck: true, mode: 'practice', shots: 10, evalRounds: 1, evalClays: 10, teamClays: 5, duelClays: 5, coachItems: COACH_ITEMS, lastClass: null }, 'normal'))
 export const PRACTICE_LEVELS = Object.freeze(Object.keys(LEVELS))
-const MODE_KEYS = ['zero', 'practice', 'stage', 'eval']
+const MODE_KEYS = ['zero', 'practice', 'stage', 'eval', 'team', 'duel']
 const SHOTS = [5, 10, 15, 25]
 const RANGES = { widthM: [0.5, 10], distanceM: [1, 20], patternScale: [0.5, 2], speed: [20, 35], pullDelay: [0, 3] }
 
@@ -30,6 +30,8 @@ export function sanitizeSettings(raw) {
   if (MODE_KEYS.includes(raw.mode)) s.mode = raw.mode
   if (SHOTS.includes(raw.shots)) s.shots = raw.shots
   if (SHOTS.includes(raw.evalClays)) s.evalClays = raw.evalClays
+  if ([3, 5, 10].includes(raw.teamClays)) s.teamClays = raw.teamClays
+  if ([5, 10].includes(raw.duelClays)) s.duelClays = raw.duelClays
   if ([1, 2, 3, 4].includes(raw.evalRounds)) s.evalRounds = raw.evalRounds
   if (Array.isArray(raw.coachItems)) s.coachItems = raw.coachItems.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim().slice(0, 24)).slice(0, 3)
   const lc = raw.lastClass

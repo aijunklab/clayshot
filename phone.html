@@ -31,6 +31,8 @@
   .app[data-phase="flying"] { background: var(--ink); color: #fff; }
   .app[data-phase="flying"] .top, .app[data-phase="flying"] .top b { color: #aaa; }
   .app[data-phase="flying"] .main p { color: #ccc; }
+  /* 1대1: 큰 화면의 내 조준점 색 */
+  .app[data-tint="blue"] { box-shadow: inset 0 0 0 10px #2f6bff; } .app[data-tint="red"] { box-shadow: inset 0 0 0 10px #ff3b5c; }
   .app[data-phase="result"].hit { background: var(--clay); color: #fff; }
   .app[data-phase="result"].hit .main p, .app[data-phase="result"].hit .top, .app[data-phase="result"].hit .top b { color: #fff; }
   .app[data-phase="result"] h1 { font-size: clamp(56px, 18vw, 88px); }

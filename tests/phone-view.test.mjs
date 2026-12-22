@@ -48,3 +48,8 @@ test('실중이면 어디로 빗나갔는지와 고칠 점', () => {
 test('coach: 코치하기 화면', () => {
   assert.equal(phoneView({ phase: 'coach', coach: { name: '김서준' } }).title, '김서준 코치하기')
 })
+
+test('1대1: 폰에 내 조준점 색', () => {
+  assert.equal(phoneView({ phase: 'pull', tint: 'red' }).title, '내 조준점은 빨강')
+  assert.match(phoneView({ phase: 'flying', tint: 'blue', shotsLeft: 1 }).body, /파랑.*1발/)
+})

@@ -19,6 +19,7 @@ const gesture = createGesture()
 function render() {
   const v = phoneView(state)
   $('app').dataset.phase = state.phase
+  $('app').dataset.tint = state.tint ?? ''
   $('app').classList.toggle('hit', !!state.result?.hit)
   $('title').textContent = v.title
   $('body').textContent = v.body
@@ -40,7 +41,8 @@ function render() {
       return b
     }))
   }
-  ;[...$('shells').children].forEach((el, i) => el.classList.toggle('spent', i >= state.shotsLeft))
+  // 1대1은 클레이당 1발이라 탄피도 하나만
+  ;[...$('shells').children].forEach((el, i) => { el.classList.toggle('spent', i >= state.shotsLeft); el.hidden = !!state.tint && i > 0 })
 }
 const go = (phase, extra = {}) => { Object.assign(state, { phase }, extra); render() }
 
@@ -59,13 +61,13 @@ const makeLink = () => phoneLink({
       else if (!SEATED.includes(state.phase) && state.phase !== 'turn' && state.phase !== 'me') { navigator.vibrate?.([200, 100, 200]); go('turn') }
       else render()
     }
-    else if (m.t === 'state' && m.phase === 'wait') go('wait')
+    else if (m.t === 'state' && m.phase === 'wait') go('wait', { tint: null })
     else if (m.t === 'state' && m.phase === 'zero') go('zero', { shotsLeft: 3 })
     else if (m.t === 'state' && m.phase === 'calib') { center = null; go('calib') }
     else if (m.t === 'state' && m.phase === 'aim' && !center) go('calib')   // 영점을 잃은 폰(화면 껐다 켬): 쏘기 전에 다시 맞춘다
     else if (m.t === 'state' && m.phase === 'aim') { gesture.reset(); go('aim') }   // 자세가 틀려 콜이 안 됐다: 다시 준비 동작
-    else if (m.t === 'state' && m.phase === 'pull') go('pull', { result: null })
-    else if (m.t === 'state' && m.phase === 'flying') go('flying', { shotsLeft: 2, result: null })
+    else if (m.t === 'state' && m.phase === 'pull') go('pull', { result: null, tint: m.tint ?? null })
+    else if (m.t === 'state' && m.phase === 'flying') go('flying', { shotsLeft: m.shots ?? 2, result: null, tint: m.tint ?? null })
     else if (m.t === 'stage') { state.lv = m; navigator.vibrate?.(m.ok ? [60, 60, 60, 60, 200] : [300]); state.phase === 'result' ? render() : go('result') }
     else if (m.t === 'coach') showCoach(m)
     else if (m.t === 'me') { clearTimeout(resultTimer); showMe(m) }

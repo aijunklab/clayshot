@@ -40,7 +40,7 @@ range.setShowAim(false)
 let geo = screenGeometry(settings)
 if (local) window.__range = range   // 개발용: 자동 점검 스크립트가 조준을 대신한다
 let sound = null
-const practiceOpts = () => { const { label, ...v } = LEVELS[settings.level]; return v }
+const practiceOpts = () => { const { label, ...v } = LEVELS[settings.mode === 'team' || settings.mode === 'duel' ? 'normal' : settings.level]; return v }   // 대결은 모두 같은 조건(보통)
 
 function setSettings(next) {
   settings = next
@@ -52,7 +52,7 @@ function setSettings(next) {
 // ---------- 첫 화면 ----------
 let pick = { grade: null, cls: null }
 function renderHome() {
-  $('modeNow').textContent = modeLabel(settings) + (settings.mode === 'practice' ? ` ${settings.shots}개` : settings.mode === 'eval' ? ` ${settings.evalRounds}라운드 × ${settings.evalClays}개` : '')
+  $('modeNow').textContent = modeLabel(settings) + (settings.mode === 'practice' ? ` ${settings.shots}개` : settings.mode === 'eval' ? ` ${settings.evalRounds}라운드 × ${settings.evalClays}개` : settings.mode === 'team' ? ` ${settings.teamClays}개` : settings.mode === 'duel' ? ` ${settings.duelClays}개` : '')
   for (const o of $('menu').querySelectorAll('[data-show]')) o.hidden = o.dataset.show !== settings.mode
   for (const c of $('menu').querySelectorAll('[data-v]')) c.setAttribute('aria-pressed', String(settings[c.parentNode.dataset.set] === Number(c.dataset.v)))
   for (const b of $('menu').querySelectorAll('[data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === settings.mode && (!b.dataset.level || b.dataset.level === settings.level)))
@@ -100,7 +100,7 @@ menu.addEventListener('click', (e) => {
   const b = e.target.closest('[data-mode]')
   if (!b) return
   setSettings({ ...settings, mode: b.dataset.mode, ...(b.dataset.level ? { level: b.dataset.level } : {}) })
-  if (b.dataset.mode !== 'practice' && b.dataset.mode !== 'eval') { closeMenu(); modeBtn.focus() }
+  if (!['practice', 'eval', 'team', 'duel'].includes(b.dataset.mode)) { closeMenu(); modeBtn.focus() }
 })
 document.addEventListener('click', (e) => {
   if (!menu.hidden && !menu.contains(e.target)) closeMenu()
@@ -123,6 +123,7 @@ const aimFilter = createAimFilter()
 let lastRaw = { yaw: 0, pitch: 0 }, aimOwner = null, snapNext = true
 const zeroFits = new Map(), bestGroup = new Map()
 let zeroQueue = [], zeroing = null, game = null, pulling = false, lastResult = new Map()
+const duelAim = new Map(), duelDone = new Set()   // 1대1: 학생별 조준 필터, 이번 수업에 이미 대결한 학생
 const squadAvg = new Map()   // 이번 수업 스테이지 조 대항: 조 → 평균 점수(인원이 달라 평균)
 
 const send = (sid, msg) => { const p = session?.peerOf(sid); if (p) link.send(p, msg) }
@@ -160,7 +161,12 @@ function onMessage(id, raw) {
     if (game?.per.has(sid)) return send(sid, { t: 'state', phase: 'wait' })
     return removeFromPad(sid)
   }
-  if (m.t === 'aim') {
+  if (m.t === 'aim' && game?.duel && !zeroing) {
+    const k = game.duel.pair.indexOf(sid), d = duelAim.get(sid)
+    if (k < 0 || !d) return
+    const at = anglesToScreen(toScreenAngles(sid, d.f.feed(m, performance.now())), geo)
+    if (d.snap) { d.snap = false; range.setAim(at, k) } else range.steerAim(at, k)
+  } else if (m.t === 'aim') {
     if (sid !== aimOwner) return
     lastRaw = aimFilter.feed(m, performance.now())
     const at = anglesToScreen(toScreenAngles(sid, lastRaw), geo)
@@ -178,6 +184,7 @@ function onMessage(id, raw) {
     enqueueZero(sid)
   } else if (m.t === 'fire') {
     if (zeroing?.sid === sid) zeroShot()
+    else if (game?.duel && range.flying()) { const k = game.duel.pair.indexOf(sid); if (k >= 0) range.fire(k) }
     else if (game && sid === game.active && range.flying()) {
       game.shotsThisClay++
       const r = range.fire()
@@ -193,7 +200,11 @@ function rejoined(sid) {
   zeroQueue = zeroQueue.filter((x) => x !== sid)
   if (zeroing?.sid === sid) cancelZero()
   session.setZeroing(sid, true); zeroFits.delete(sid)
-  if (game?.active === sid) {
+  if (game?.duel?.pair.includes(sid)) {
+    // 1대1: 날던 클레이는 판정 없이 치우고, 영점을 다시 맞추면 이어 간다
+    if (range.flying() || pulling) { range.abort(); pulling = false; game.busy = false }
+    duelAim.get(sid).snap = true
+  } else if (game?.active === sid) {
     if (range.flying()) game.voidClay = true
     else { endTurn(); nextTurn() }
   }
@@ -271,7 +282,7 @@ function enterLobby() {
   const list = studentsOf(roster, pick.grade, pick.cls)
   session = createSession({ students: list })
   clsLabel = `${pick.grade}학년 ${pick.cls}반`
-  zeroFits.clear(); bestGroup.clear(); zeroQueue = []; zeroing = null; game = null; lastResult = new Map(); squadAvg.clear()
+  zeroFits.clear(); bestGroup.clear(); zeroQueue = []; zeroing = null; game = null; lastResult = new Map(); squadAvg.clear(); duelDone.clear()
   const code = String(Math.floor(100000 + Math.random() * 900000))
   const phoneUrl = new URL(`phone.html${local ? '?local' : ''}#${code}`, location.href).href
   const qr = qrcode(0, 'M'); qr.addData(phoneUrl); qr.make()
@@ -358,6 +369,7 @@ $('startBtn').addEventListener('click', startGame)
 // ---------- 교대 사격 ----------
 function startGame() {
   if (game || !session.canStart() || zeroing) return
+  if (settings.mode === 'duel') return startDuel()
   const order = session.turnOrder()
   const per = new Map(order.map((sid) => [sid, { clays: 0, hits: 0, first: 0, res: [], rounds: 0, rh: [], rf: [], run: createStageRun(), dirs: evalDirections(settings.evalClays * settings.evalRounds, Math.random) }]))
   game = { order, per, idx: -1, active: null, shotsThisClay: 0, voidClay: false, busy: true, lastMiss: null, round: 1, brk: false }
@@ -371,6 +383,7 @@ function startGame() {
 function nextTurn() {
   if (!game || zeroing || game.busy || game.brk) return
   if (zeroQueue.length) return pumpZero()
+  if (game.duel) return duelNext()
   if (game.turnOpen && session.statusOf(game.active) === 'ready') return beginTurn(game.active)
   if (game.turnOpen) endTurn()
   const { order } = game
@@ -444,6 +457,7 @@ function callFor(sid) {
 }
 
 range.onResolve((r) => {
+  if (game?.duel) return duelResolve(r)
   if (!game?.active || zeroing) return
   const sid = game.active, p = game.per.get(sid)
   game.busy = true; game.turnOpen = false
@@ -465,7 +479,7 @@ range.onResolve((r) => {
         lvBanner = { up: st.stage > before, all: st.done && passed && before === STAGE.max, n: before, end: st.stage, score: st.score, res: last, need: stagePass(before), best: st.done && prevBest >= 0 && st.score > prevBest }
         send(sid, { t: 'stage', n: before, ok: st.stage > before || lvBanner.all })
       }
-    } else if (p.clays >= (settings.mode === 'eval' ? settings.evalClays * game.round : settings.shots)) session.setDone(sid)
+    } else if (p.clays >= (settings.mode === 'eval' ? settings.evalClays * game.round : settings.mode === 'team' ? settings.teamClays : settings.shots)) session.setDone(sid)
     if (r.hit) {
       sound?.smash(r.smoke)
       stage.classList.remove('shake', 'shake-big'); void stage.offsetWidth; stage.classList.add(r.smoke ? 'shake-big' : 'shake')
@@ -502,13 +516,16 @@ function finishZeroRound(sid, ok) {
 }
 
 function finishSquad(early = false) {
+  if (game.duel) return finishDuel()
   commitCoach()
   if (!early && settings.mode === 'eval' && game.round < settings.evalRounds) return roundBreak()
   const at = Date.now(), list = studentsOf(roster, pick.grade, pick.cls), mode = settings.mode
+  // 조별 대결은 연습 보통과 같은 조건이라 기록·성장 그래프에는 연습 보통으로 남긴다
+  const recMode = mode === 'team' ? 'practice' : mode
   const rows = game.order.map((sid) => {
     const s = list.find((x) => x.id === sid), p = game.per.get(sid), g = bestGroup.get(sid), st = p.run.state()
     const rate = p.clays ? Math.round((100 * p.hits) / p.clays) : null
-    const prev = mode === 'practice' || mode === 'eval' ? prevDayRate(records, sid, mode, at) : null
+    const prev = recMode === 'practice' || recMode === 'eval' ? prevDayRate(records, sid, recMode, at) : null
     const prevBest = Math.max(-1, ...records.filter((x) => x.sid === sid && x.mode === 'stage').map((x) => x.score))
     lastResult.set(sid, mode === 'zero' ? `최고 탄착군 ${Number.isFinite(g) ? g + 'cm' : '-'}` : mode === 'stage' ? `${st.stage}단계 ${st.score}점` : `${p.hits} / ${p.clays} 명중`)
     return {
@@ -518,8 +535,8 @@ function finishSquad(early = false) {
   })
   // 한 발도 안 쏜 학생(건너뜀·중간 끝내기)은 기록을 남기지 않는다
   records = addRecords(records, rows.filter((r) => r.shot).map(({ s, sid, p, g, st }) => ({
-    at, sid, grade: s.grade, cls: s.cls, no: s.no, name: s.name, squad: s.squad, mode,
-    level: mode === 'practice' ? settings.level : mode,
+    at, sid, grade: s.grade, cls: s.cls, no: s.no, name: s.name, squad: s.squad, mode: recMode,
+    level: mode === 'team' ? 'normal' : mode === 'practice' ? settings.level : mode,
     clays: mode === 'zero' ? 0 : p.clays, hits: p.hits, first: p.first,
     score: mode === 'stage' ? st.score : p.hits, group: mode === 'zero' ? g : null,
     rh: mode === 'eval' ? p.rh.map((x) => x ?? 0) : null, pose: posePct(p),
@@ -572,10 +589,73 @@ function sendMe(r, mode) {
   send(r.sid, { t: 'me', ...(coach ? { coach } : {}), head: `${r.s.name}, 오늘 ${modeLabel(settings)}`.slice(0, 30), big, sub, days: g.days.map(({ d, r: rr, l }) => ({ d, r: rr, l })), bests })
 }
 
+// ---------- 1대1 (시험판): 두 명이 같은 클레이를 함께 노린다. 각자 1발, 먼저 맞히면 1점 ----------
+const TINT = ['blue', 'red'], TINT_KO = ['파랑', '빨강']
+function startDuel() {
+  const ready = session.turnOrder()
+  if (ready.length < 2) return toast('1대1은 영점을 맞춘 학생 2명이 필요해요.')
+  // 아직 대결 안 한 학생부터 둘. 다 했으면 처음부터 다시
+  let fresh = ready.filter((s) => !duelDone.has(s))
+  if (!fresh.length) { duelDone.clear(); fresh = ready }
+  const pair = [...fresh, ...ready.filter((s) => !fresh.includes(s))].slice(0, 2)
+  pair.forEach((s) => duelDone.add(s))
+  const per = new Map(pair.map((sid) => [sid, { clays: 0, hits: 0, first: 0, res: [], rounds: 0, rh: [], rf: [], run: createStageRun(), dirs: [] }]))
+  game = { order: pair, per, idx: -1, active: null, busy: true, duel: { pair, n: 0 } }
+  for (const s of pair) duelAim.set(s, { f: createAimFilter(), snap: true })
+  for (const sid of session.turnOrder()) send(sid, { t: 'state', phase: 'wait' })
+  range.setOptions(practiceOpts()); range.setShooters(2, 1); range.setShowAim(true)
+  stage.dataset.s = 'game'
+  renderCard()
+  callout(`${TINT_KO[0]} ${nameOf(pair[0])} 대 ${TINT_KO[1]} ${nameOf(pair[1])}`, '', 2000)
+  const g = game
+  setTimeout(() => { if (game !== g) return; game.busy = false; nextTurn() }, 2200)
+}
+function duelNext() {
+  const d = game.duel
+  if (d.n >= settings.duelClays) return finishSquad()
+  const waiting = d.pair.filter((s) => session.statusOf(s) !== 'ready')
+  if (waiting.length) { $('pillTurn').textContent = `${waiting.map(nameOf).join(', ')} 영점 기다리는 중`; return }
+  $('pillTurn').textContent = `${TINT_KO[0]} ${nameOf(d.pair[0])} 대 ${TINT_KO[1]} ${nameOf(d.pair[1])}`
+  game.busy = true; pulling = true
+  d.pair.forEach((s, k) => send(s, { t: 'state', phase: 'pull', tint: TINT[k] }))
+  callout('풀!', '', 1200); sound?.pull()
+  const g = game
+  setTimeout(() => {
+    pulling = false
+    if (game !== g || d.pair.some((s) => session.statusOf(s) !== 'ready')) { if (game === g) game.busy = false; return }
+    range.launch(['left', 'center', 'right'][Math.floor(Math.random() * 3)], Math.random, performance.now())
+    sound?.toss()
+    d.pair.forEach((s, k) => send(s, { t: 'state', phase: 'flying', shots: 1, tint: TINT[k] }))
+  }, Math.max(0.6, settings.pullDelay + (Math.random() - 0.5) * 0.7) * 1000)
+}
+function duelResolve(r) {
+  const d = game.duel, by = r.by ?? []
+  d.n++
+  d.pair.forEach((s, k) => {
+    const p = game.per.get(s), hit = by.includes(k)
+    p.clays++; p.res.push(hit); if (hit) p.hits++
+    send(s, { t: 'result', seq: p.clays % 10000, hit, smoke: false })
+  })
+  if (by.length) { sound?.smash(false); stage.classList.remove('shake', 'shake-big'); void stage.offsetWidth; stage.classList.add('shake') }
+  callout(by.length === 2 ? '동시 명중, 둘 다 1점' : by.length ? `${TINT_KO[by[0]]} ${nameOf(d.pair[by[0]])} 명중` : '둘 다 실중', by.length ? 'hit' : '', 1500)
+  renderCard()
+  const g = game
+  setTimeout(() => { if (game !== g) return; game.busy = false; nextTurn() }, 1900)
+}
+function finishDuel() {
+  const list = studentsOf(roster, pick.grade, pick.cls)
+  // 시험판이라 기록은 남기지 않는다(성장 그래프·평가와 섞이지 않게)
+  const rows = game.order.map((sid) => ({ s: list.find((x) => x.id === sid), sid, pad: padOf(sid), p: game.per.get(sid), g: null, st: game.per.get(sid).run.state(), rate: null, shot: game.per.get(sid).clays > 0, delta: null, newBest: false }))
+  for (const sid of game.order) { lastResult.set(sid, `1대1 ${game.per.get(sid).hits}점`); send(sid, { t: 'state', phase: 'wait' }) }
+  game = null; aimOwner = null; pulling = false
+  range.setShooters(1, 2); range.setShowAim(false)
+  showResult(rows, 'duel', true)
+}
+
 // ---------- 조 결과 ----------
 function showResult(rows, mode, saved, round = 0) {
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' })
-  const main = (r) => (mode === 'zero' ? r.g : mode === 'stage' ? r.st.score : r.rate)
+  const main = (r) => (mode === 'zero' ? r.g : mode === 'stage' ? r.st.score : mode === 'duel' ? r.p.hits : r.rate)
   const shot = rows.filter((r) => r.shot && main(r) !== null)
   // 공동 1등은 모두 표시. 영점은 탄착군이 작을수록 잘한 것
   const vals = shot.map(main), topV = mode === 'zero' ? Math.min(...vals) : Math.max(0, ...vals)
@@ -583,13 +663,13 @@ function showResult(rows, mode, saved, round = 0) {
   const up = rows.reduce((b, r) => (r.delta > 0 && (!b || r.delta > b.delta) ? r : b), null)
   const n = Math.max(10, ...rows.map((r) => r.p.res.length))
   const rounds = mode === 'eval' && settings.evalRounds > 1
-  $('resTitle').textContent = round ? `${session.current()}조 ${round}라운드 결과` : `${session.current()}조 결과`
-  $('resNote').textContent = `${clsLabel}, ${modeLabel(settings)}${mode === 'practice' ? `, 1인당 클레이 ${settings.shots}개` : ''}${mode === 'eval' ? `, 라운드당 클레이 ${settings.evalClays}개${rounds ? `, ${round || settings.evalRounds}/${settings.evalRounds}라운드${round ? '' : ' 합계'}` : ''}` : ''}${saved ? '' : '. 기록 저장에 실패했어요'}`
-  const head = ['사대', '이름', mode === 'zero' ? '영점 3번' : '클레이', mode === 'zero' ? '최고 탄착군' : mode === 'stage' ? '점수' : '명중률', mode === 'stage' ? '도달 단계' : mode === 'zero' ? '' : '첫 발 명중', mode === 'stage' || mode === 'zero' || round ? '' : '지난번보다']
+  $('resTitle').textContent = mode === 'duel' ? '1대1 결과' : round ? `${session.current()}조 ${round}라운드 결과` : `${session.current()}조 결과`
+  $('resNote').textContent = `${clsLabel}, ${modeLabel(settings)}${mode === 'practice' ? `, 1인당 클레이 ${settings.shots}개` : mode === 'team' ? `, 1인당 클레이 ${settings.teamClays}개, 연습 보통 조건` : mode === 'duel' ? `, 클레이 ${settings.duelClays}개, 먼저 맞히면 1점` : ''}${mode === 'eval' ? `, 라운드당 클레이 ${settings.evalClays}개${rounds ? `, ${round || settings.evalRounds}/${settings.evalRounds}라운드${round ? '' : ' 합계'}` : ''}` : ''}${saved ? '' : '. 기록 저장에 실패했어요'}`
+  const head = ['사대', '이름', mode === 'zero' ? '영점 3번' : '클레이', mode === 'zero' ? '최고 탄착군' : mode === 'stage' || mode === 'duel' ? '점수' : '명중률', mode === 'stage' ? '도달 단계' : mode === 'zero' || mode === 'duel' ? '' : '첫 발 명중', mode === 'stage' || mode === 'zero' || mode === 'duel' || round ? '' : '지난번보다']
   $('resHead').replaceChildren(...head.map((t) => el('span', '', t)))
   $('resRows').replaceChildren(...rows.map((r) => {
     const row = el('div', 'rrw'), nm = el('span', 'nm', r.s.name)
-    if (isTop(r)) nm.append(el('span', 'tag', mode === 'zero' ? '가장 작은 탄착군' : '1등'))
+    if (isTop(r)) nm.append(el('span', 'tag', mode === 'zero' ? '가장 작은 탄착군' : mode === 'duel' ? (shot.every((x) => main(x) === topV) ? '무승부' : '승리') : '1등'))
     if (r === up) nm.append(el('span', 'tag up', '가장 많이 오름'))
     if (r.newBest) nm.append(el('span', 'tag up', '최고 기록'))
     const strip = el('span', 'strip'); strip.style.gridTemplateColumns = `repeat(${n}, 1fr)`
@@ -597,28 +677,34 @@ function showResult(rows, mode, saved, round = 0) {
     const pct = el('span', 'pct')
     const v = main(r)
     if (!r.shot || v === null) pct.textContent = '-'
-    else pct.append(String(v), el('small', '', mode === 'zero' ? 'cm' : mode === 'stage' ? '점' : '%'))
+    else pct.append(String(v), el('small', '', mode === 'zero' ? 'cm' : mode === 'stage' || mode === 'duel' ? '점' : '%'))
     const first = el('span', 'first')
     if (mode === 'stage' && r.shot) first.append(el('b', '', String(r.st.stage)), '단계')
-    else if (mode !== 'zero' && r.shot) first.append('첫 발 ', el('b', '', String(r.p.first)))
-    const d = mode === 'zero' || mode === 'stage' || !r.shot || round ? el('span', 'delta') : r.delta === null ? el('span', 'delta new', '첫 기록') : r.delta === 0 ? el('span', 'delta new', '그대로') : el('span', 'delta ' + (r.delta > 0 ? 'up' : 'dn'), `${r.delta > 0 ? '▲' : '▼'} ${Math.abs(r.delta)}%p`)
+    else if (mode !== 'zero' && mode !== 'duel' && r.shot) first.append('첫 발 ', el('b', '', String(r.p.first)))
+    const d = mode === 'zero' || mode === 'stage' || mode === 'duel' || !r.shot || round ? el('span', 'delta') : r.delta === null ? el('span', 'delta new', '첫 기록') : r.delta === 0 ? el('span', 'delta new', '그대로') : el('span', 'delta ' + (r.delta > 0 ? 'up' : 'dn'), `${r.delta > 0 ? '▲' : '▼'} ${Math.abs(r.delta)}%p`)
     row.append(el('span', 'rno', String(r.pad)), nm, strip, pct, first, d)
     return row
   }))
-  // 스테이지 조 대항: 이 조 평균과 지금까지 쏜 조 순위
-  const team = $('resTeam'), shotRows = rows.filter((r) => r.shot)
-  team.hidden = !(mode === 'stage' && !round && shotRows.length)
+  // 조 대항(스테이지 점수, 조별 대결 명중률): 이 조 평균과 지금까지 쏜 조 순위. 인원이 달라 평균
+  const team = $('resTeam'), shotRows = rows.filter((r) => r.shot), unit = mode === 'team' ? '%' : '점'
+  team.hidden = !((mode === 'stage' || mode === 'team') && !round && shotRows.length)
   if (!team.hidden) {
     const cur = session.current()
-    squadAvg.set(cur, Math.round(shotRows.reduce((a, r) => a + r.st.score, 0) / shotRows.length))
-    const ranked = [...squadAvg].sort((a, b) => b[1] - a[1])
-    team.replaceChildren('조 평균', el('b', '', `${squadAvg.get(cur)}점`), ...(ranked.length > 1 ? ranked.map(([q, v], i) => el('i', q === cur ? 'me' : '', `${i + 1}위 ${q}조 ${v}`)) : []))
+    squadAvg.set(cur, mode === 'team' ? Math.round((100 * shotRows.reduce((a, r) => a + r.p.hits, 0)) / shotRows.reduce((a, r) => a + r.p.clays, 0)) : Math.round(shotRows.reduce((a, r) => a + r.st.score, 0) / shotRows.length))
+    const ranked = [...squadAvg].sort((a, b) => b[1] - a[1]), all = ranked.length === session.squads().length && ranked.length > 1
+    team.replaceChildren(mode === 'team' ? '조 명중률' : '조 평균', el('b', '', `${squadAvg.get(cur)}${unit}`), ...(ranked.length > 1 ? ranked.map(([q, v], i) => el('i', q === cur ? 'me' : '', `${all && i === 0 ? '최종 ' : ''}${i + 1}위 ${q}조 ${v}${unit}`)) : []))
+  }
+  if (mode === 'duel') {
+    const [a, b] = rows
+    team.hidden = false
+    team.replaceChildren(el('i', 'me', `${a.s.name} ${a.p.hits}`), ':', el('i', 'me', `${b.p.hits} ${b.s.name}`))
   }
   const many = session.squads().length > 1
   // 한 조뿐인 반은 '같은 조 한 번 더'나 '처음으로'만
   $('resNext').hidden = !many && !round
   $('resNext').textContent = round ? `${round + 1}라운드 시작` : `다음: ${session.nextLabel()}조`
   $('resAgain').hidden = !!round
+  $('resAgain').textContent = mode === 'duel' ? '다음 대결' : '같은 조 한 번 더'
   stage.dataset.s = 'result'
   callout('')
   ;(many || round ? $('resNext') : $('resAgain')).focus()
@@ -677,6 +763,11 @@ function callout(text, kind = '', ms = 0) {
 // 왼쪽 위 알약: 스테이지는 지금 단계와 통과까지 남은 것, 나머지는 모드 이름
 function modePill() {
   const a = game?.active && game.per.get(game.active)
+  if (game?.duel) return $('pillMode').replaceChildren('1대1', Object.assign(document.createElement('span'), { textContent: `클레이 ${Math.min(game.duel.n + 1, settings.duelClays)} / ${settings.duelClays}` }))
+  if (game && settings.mode === 'team') {
+    const all = [...game.per.values()]
+    return $('pillMode').replaceChildren('조별 대결', Object.assign(document.createElement('span'), { textContent: `${session.current()}조 맞힌 ${all.reduce((s, p) => s + p.hits, 0)} / ${all.reduce((s, p) => s + p.clays, 0)}` }))
+  }
   const [m, ...rest] = settings.mode === 'stage' && a ? [`${a.run.state().stage}단계`, `맞힌 ${a.run.progress().hits} / 5, ${a.run.progress().need}개면 통과`] : modeLabel(settings).split(' ')
   $('pillMode').replaceChildren(m, ...(rest.length ? [Object.assign(document.createElement('span'), { textContent: rest.join(' ') })] : []))
 }
@@ -688,7 +779,7 @@ function renderCard() {
   card.style.gridTemplateColumns = `repeat(${Math.max(5, game.order.length)}, 1fr) 13cqw`
   const cells = game.order.map((sid) => {
     const p = game.per.get(sid), st = document.createElement('div')
-    st.className = 'st' + (sid === game.active ? ' now' : '') + (session.statusOf(sid) === 'done' ? ' fin' : '')
+    st.className = 'st' + (sid === game.active ? ' now' : '') + (game.duel ? ' ' + TINT[game.duel.pair.indexOf(sid)] : '') + (session.statusOf(sid) === 'done' ? ' fin' : '')
     st.dataset.sid = sid
     if (session.statusOf(sid) !== 'done') st.title = '눌러서 이 학생 차례 끝내기'
     const who = document.createElement('div'); who.className = 'who'
@@ -704,7 +795,8 @@ function renderCard() {
   const a = game.active && game.per.get(game.active)
   const n = document.createElement('div'); n.className = 'n'
   const t = document.createElement('div'); t.className = 't'
-  if (a && settings.mode === 'stage') { n.append(String(a.run.state().score), Object.assign(document.createElement('small'), { textContent: '점' })); t.textContent = `${nameOf(game.active)} ${a.run.state().stage}단계` }
+  if (game.duel) { const [x, y] = game.duel.pair.map((s) => game.per.get(s).hits); n.append(`${x} : ${y}`); t.textContent = '파랑 : 빨강' }
+  else if (a && settings.mode === 'stage') { n.append(String(a.run.state().score), Object.assign(document.createElement('small'), { textContent: '점' })); t.textContent = `${nameOf(game.active)} ${a.run.state().stage}단계` }
   else if (a && settings.mode === 'zero') { const g = bestGroup.get(game.active); n.append(Number.isFinite(g) ? String(g) : '-', Object.assign(document.createElement('small'), { textContent: 'cm' })); t.textContent = `${nameOf(game.active)} 최고 탄착군` }
   else if (a) { n.append(String(a.hits), Object.assign(document.createElement('small'), { textContent: ` / ${a.clays}` })); t.textContent = nameOf(game.active) }
   tot.append(n, t)

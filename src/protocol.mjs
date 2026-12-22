@@ -1,6 +1,7 @@
 // 핸드폰 ↔ 큰 화면 메시지. 같은 방 코드를 아는 누구나 보낼 수 있으니 받는 쪽은 반드시 여기를 거친다
 const num = (x, max) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= max
 const seqOk = (s) => Number.isInteger(s) && s >= 0 && s <= 9999
+export const TINTS = ['blue', 'red']
 const PHASES = ['calib', 'zero', 'wait', 'aim', 'pull', 'flying']
 const str = (s, max) => typeof s === 'string' && s.length <= max
 // 그래프 점: 날짜 '12.1', 명중률 0~100, 난이도 글자. 폰이 SVG 문자열로 그리니 모양을 꽉 막는다
@@ -28,7 +29,9 @@ const shapes = {
     { ...(m.coach ? { coach: m.coach } : {}), head: m.head, big: m.big, sub: m.sub, days: m.days.map(({ d, r, l }) => ({ d, r, l })), bests: m.bests.map(({ k, v, d }) => ({ k, v, d })) },
   unpick: () => ({}),
   stage: (m) => Number.isInteger(m.n) && m.n >= 1 && m.n <= 10 && typeof m.ok === 'boolean' && { n: m.n, ok: m.ok },
-  state: (m) => PHASES.includes(m.phase) && { phase: m.phase },
+  // 1대1: shots = 클레이당 발 수, tint = 내 조준점 색
+  state: (m) => PHASES.includes(m.phase) && (m.shots === undefined || [1, 2].includes(m.shots)) && (m.tint === undefined || TINTS.includes(m.tint)) &&
+    { phase: m.phase, ...(m.shots ? { shots: m.shots } : {}), ...(m.tint ? { tint: m.tint } : {}) },
 }
 
 export function sanitizeMessage(raw) {

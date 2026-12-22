@@ -7,7 +7,7 @@ const mulberry = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.i
 const count = (d) => d.reduce((o, k) => ({ ...o, [k]: (o[k] ?? 0) + 1 }), {})
 
 test('모드 이름', () => {
-  assert.deepEqual(Object.keys(MODES), ['zero', 'practice', 'stage', 'eval'])
+  assert.deepEqual(Object.keys(MODES), ['zero', 'practice', 'stage', 'eval', 'team', 'duel'])
   assert.equal(modeLabel({ mode: 'practice', level: 'normal' }), '연습 보통')
   assert.equal(modeLabel({ mode: 'stage', level: 'easy' }), '스테이지')
 })

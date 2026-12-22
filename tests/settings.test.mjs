@@ -66,3 +66,12 @@ test('코치 항목: 기본 3개, 고친 글은 다듬어 최대 3개, 빈 칸�
   assert.deepEqual(sanitizeSettings({ coachItems: 'nope' }).coachItems, DEFAULT_SETTINGS.coachItems)
   assert.deepEqual(sanitizeSettings({ coachItems: [] }).coachItems, [])
 })
+
+test('조별 대결·1대1 모드와 클레이 수', () => {
+  assert.equal(sanitizeSettings({ mode: 'team' }).mode, 'team')
+  assert.equal(sanitizeSettings({ mode: 'duel' }).mode, 'duel')
+  assert.equal(DEFAULT_SETTINGS.teamClays, 5)
+  assert.equal(DEFAULT_SETTINGS.duelClays, 5)
+  assert.equal(sanitizeSettings({ teamClays: 10, duelClays: 10 }).teamClays, 10)
+  assert.equal(sanitizeSettings({ teamClays: 7 }).teamClays, 5)
+})

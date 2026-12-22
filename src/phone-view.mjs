@@ -7,7 +7,12 @@ const MISS_TIP = {
   left: '클레이 왼쪽으로 지나갔어요. 조금 오른쪽으로.', right: '클레이 오른쪽으로 지나갔어요. 조금 왼쪽으로.',
 }
 
-export function phoneView({ phase, shotsLeft = 2, result, seat, lv, coach } = {}) {
+const TINT_KO = { blue: '파랑', red: '빨강' }
+
+export function phoneView({ phase, shotsLeft = 2, result, seat, lv, coach, tint } = {}) {
+  // 1대1: 내 조준점 색을 먼저 알려 준다
+  if (tint && phase === 'pull') return { title: `내 조준점은 ${TINT_KO[tint]}`, body: '곧 클레이가 나가요. 먼저 맞히면 1점, 1발이에요.' }
+  if (tint && phase === 'flying') return { title: '쏘세요', body: `${TINT_KO[tint]} 조준점이 나예요. ${shotsLeft}발 남았어요.` }
   switch (phase) {
     case 'pick': return { title: '내 이름 고르기', body: '이 반 명단이에요. 내 번호와 이름을 누르세요.' }
     case 'wait': return { title: `${seat?.squad ?? ''}조 대기 중`, body: seat?.note || '차례가 오면 진동이 울려요. 화면을 꺼 두어도 돼요.' }

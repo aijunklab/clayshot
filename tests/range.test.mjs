@@ -264,3 +264,36 @@ test('빗나가면 클레이 기준 어느 쪽으로 지나갔는지 알려 준�
   r.setAim(toUV(project(cam, clayAt(r.clay(), 0.5).pos)))
   assert.equal(r.fire().miss, undefined)   // 맞히면 없음
 })
+
+test('1대1: 조준점 둘, 각자 1발, 먼저 맞힌 사람이 이긴다', () => {
+  const r = createRange(fakeCtx(), cam, assets, { lead: false })
+  const got = []; r.onResolve((x) => got.push(x))
+  r.setShooters(2, 1)
+  r.launch('center', half, 0); r.tick(0); r.tick(500)
+  const on = toUV(project(cam, clayAt(r.clay(), 0.5).pos))
+  r.setAim({ u: on.u + 0.5, v: on.v }, 1)   // 1번은 빗겨 겨눔
+  r.setAim(on, 0)
+  assert.equal(r.fire(1).hit, false)
+  assert.equal(r.fire(1), null)              // 1발뿐
+  assert.equal(r.fire(0).hit, true)
+  r.tick(800)                                // 동시 명중을 기다리는 틈이 지나면 판정
+  assert.deepEqual(got.map((x) => x.by), [[0]])
+})
+
+test('1대1: 0.2초 안에 둘 다 맞히면 무승부, 둘 다 빗나가면 아무도 없음', () => {
+  const tie = createRange(fakeCtx(), cam, assets, { lead: false })
+  const got = []; tie.onResolve((x) => got.push(x))
+  tie.setShooters(2, 1)
+  tie.launch('center', half, 0); tie.tick(0); tie.tick(500)
+  const on = toUV(project(cam, clayAt(tie.clay(), 0.5).pos))
+  tie.setAim(on, 0); tie.setAim(on, 1)
+  tie.fire(0); tie.tick(600); tie.fire(1); tie.tick(900)
+  assert.deepEqual(got.at(-1).by, [0, 1])
+  const miss = createRange(fakeCtx(), cam, assets, { lead: false })
+  const g2 = []; miss.onResolve((x) => g2.push(x))
+  miss.setShooters(2, 1)
+  miss.launch('center', half, 0); miss.tick(0); miss.tick(500)
+  miss.setAim({ u: 0.9, v: 0.9 }, 0); miss.setAim({ u: -0.9, v: 0.9 }, 1)
+  miss.fire(0); miss.fire(1)
+  assert.deepEqual(g2.at(-1).by, [])
+})

@@ -18,7 +18,10 @@ export function createRange(ctx, cam, assets, opts = {}) {
   const f = (cam.lensMm / cam.sensorMm) * W
   let options = { lead: true, patternScale: 1, speed: 30, hitBox: 0, ...opts }
   let clay = null, simT = 0, lastMs = null, shots = 0, resolved = true, slowUntil = 0
-  let aim = { u: 0, v: 0 }, target = null   // target: 폰이 마지막으로 보낸 값. aim은 그리기·판정에 쓰는, 매 장면 target을 따라가는 값
+  // 조준점마다 aim(그리기·판정용, 매 장면 target을 따라감)과 target(폰이 마지막으로 보낸 값). 1대1이면 둘
+  let aims = [{ aim: { u: 0, v: 0 }, target: null }]
+  let shotsEach = 2, used = [0], duelHit = null   // duelHit: 1대1에서 먼저 맞힌 순간. 0.2초 안에 상대도 맞히면 무승부
+  const TIE_MS = 200, DUEL_COLORS = ['#2f6bff', '#ff3b5c']
   let showAim = true
   let particles = []
   const resolveCbs = []
@@ -60,7 +63,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
   function draw() {
     ctx.clearRect(0, 0, W, H)
     ctx.drawImage(assets.bg, 0, 0, W, H)
-    if (clay && !resolved) {
+    if (clay && !resolved && !duelHit) {
       const { pos, alive } = clayAt(clay, simT)
       const p = alive && project(cam, pos)
       if (p) {
@@ -124,16 +127,19 @@ export function createRange(ctx, cam, assets, opts = {}) {
     ctx.globalAlpha = 1
     if (zeroView || !showAim) return   // 영점사격 중에는 조준점을 숨긴다: 화면을 보고 맞추면 영점이 안 된다
     // 조준 표시: 원(= 산탄이 퍼지는 범위) + 바깥 눈금 4개 + 가운데 점. 멀리서도 보이게 검은 테두리를 먼저 깐다
-    const { px, py } = aimPxOf(), R = reticleRadius()
+    aims.forEach((_, k) => drawReticle(k))
+  }
+  function drawReticle(k) {
+    const { px, py } = aimPxOf(k), R = reticleRadius(), duel = aims.length > 1
     const shape = () => {
       ctx.beginPath(); ctx.arc(px, py, R, 0, Math.PI * 2)
       for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { ctx.moveTo(px + dx * R * 0.73, py + dy * R * 0.73); ctx.lineTo(px + dx * R * 1.4, py + dy * R * 1.4) }
     }
     ctx.lineCap = 'round'
     ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 10; shape(); ctx.stroke()
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; shape(); ctx.stroke()
+    ctx.strokeStyle = duel ? DUEL_COLORS[k] : '#fff'; ctx.lineWidth = 5; shape(); ctx.stroke()
     ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = duel ? DUEL_COLORS[k] : '#fff'; ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill()
   }
 
   // 실제로 맞는 범위: 산탄 원(각도로는 거리와 무관) + 크게 그린 클레이 중 명중으로 쳐 주는 몫(가장 작게 그릴 때 기준)
@@ -141,8 +147,8 @@ export function createRange(ctx, cam, assets, opts = {}) {
 
 // 산탄이 지나간 쪽: 화면 위 클레이 궤적에서 조준점에 가장 가까운 순간을 찾는다.
   // 그 순간이 지나온 자리면 뒤(리드 부족), 갈 자리면 앞. 궤적에서 옆으로 더 멀면 위·아래·좌·우
-  function missSide(tAt) {
-    const p0 = project(cam, clayAt(clay, tAt).pos), a = aimPxOf()
+  function missSide(tAt, k) {
+    const p0 = project(cam, clayAt(clay, tAt).pos), a = aimPxOf(k)
     if (!p0) return undefined
     let best = { d: Math.hypot(a.px - p0.px, a.py - p0.py), tau: 0, p: p0 }
     for (let tau = -0.6; tau <= 0.6; tau += 0.02) {
@@ -155,8 +161,8 @@ export function createRange(ctx, cam, assets, opts = {}) {
     const rx = a.px - best.p.px, ry = a.py - best.p.py
     return Math.abs(rx) > Math.abs(ry) ? (rx > 0 ? 'right' : 'left') : ry < 0 ? 'high' : 'low'
   }
-  function aimPxOf() {
-    const c = clampToScreen(aim)
+  function aimPxOf(k = 0) {
+    const c = clampToScreen(aims[k].aim)
     return { px: ((c.u + 1) / 2) * W, py: ((1 - c.v) / 2) * H }
   }
 
@@ -164,12 +170,14 @@ export function createRange(ctx, cam, assets, opts = {}) {
     reticleRadius,
     setShowAim: (b) => { showAim = b },
     setOptions: (o) => { options = { ...options, ...o } },
-    setAim: (a) => { aim = a; target = null },
-    steerAim: (a) => { target = a },
+    setAim: (a, k = 0) => { aims[k].aim = a; aims[k].target = null },
+    steerAim: (a, k = 0) => { aims[k].target = a },
+    // 1대1: 조준점 n개, 클레이 하나에 각자 each발
+    setShooters(n, each) { aims = Array.from({ length: n }, (_, k) => aims[k] ?? { aim: { u: 0, v: 0 }, target: null }); shotsEach = each; used = aims.map(() => 0) },
     aimPx: aimPxOf,
     holdPoint: () => hold,
     setZeroView: (z) => { zeroView = z },
-    nearHold() { const a = aimPxOf(); return Math.hypot(a.px - hold.px, a.py - hold.py) <= HOLD_PX },
+    nearHold() { const a = aimPxOf(0); return Math.hypot(a.px - hold.px, a.py - hold.py) <= HOLD_PX },
     clay: () => clay,
     simTime: () => simT,
     flying: () => !!clay && !resolved,
@@ -178,7 +186,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
     launch(dir, rand = Math.random, tMs = lastMs ?? 0) {
       if (clay && !resolved) return   // 날고 있는 클레이가 있으면 새로 던지지 않는다 (콜이 두 번 와도 한 번만)
       clay = launchClay({ dir, rand, speed: options.speed })
-      simT = 0; lastMs = tMs; shots = 0; resolved = false
+      simT = 0; lastMs = tMs; shots = 0; resolved = false; used = aims.map(() => 0); duelHit = null
       // 지붕에서 튀어나오는 순간이 보이게 흙먼지를 일으킨다
       const roof = project(cam, ROOF)
       for (let i = 0; i < 7; i++) {
@@ -189,13 +197,15 @@ export function createRange(ctx, cam, assets, opts = {}) {
     tick(tMs) {
       const dt = lastMs === null ? 0 : Math.max(0, tMs - lastMs) / 1000
       lastMs = tMs
-      if (target) { const k = 1 - Math.exp(-dt / AIM_TAU); aim = { u: aim.u + (target.u - aim.u) * k, v: aim.v + (target.v - aim.v) * k } }
+      const kk = 1 - Math.exp(-dt / AIM_TAU)
+      for (const a of aims) if (a.target) a.aim = { u: a.aim.u + (a.target.u - a.aim.u) * kk, v: a.aim.v + (a.target.v - a.aim.v) * kk }
+      if (duelHit && !resolved && tMs - duelHit.at >= TIE_MS) resolve({ ...duelHit.out, by: duelHit.by, final: true })
       const rate = tMs < slowUntil ? SLOWMO.rate : 1
       if (clay && !resolved) {
         simT += dt * rate
         const c = clayAt(clay, simT)
         // 50m를 넘으면 산탄이 닿지 않는다(judgeShot과 같은 거리). 그 자리에서 사라져 '늦었다'를 알려 준다
-        if (!c.alive || Math.hypot(c.pos[0] - cam.pos[0], c.pos[1] - cam.pos[1], c.pos[2] - cam.pos[2]) > MAX_SHOT_M) resolve({ hit: false, smoke: false, missM: Infinity, final: true })
+        if (!c.alive || Math.hypot(c.pos[0] - cam.pos[0], c.pos[1] - cam.pos[1], c.pos[2] - cam.pos[2]) > MAX_SHOT_M) resolve({ hit: false, smoke: false, missM: Infinity, final: true, by: [] })
       }
       for (const q of particles) {
         const d = dt * rate
@@ -206,22 +216,32 @@ export function createRange(ctx, cam, assets, opts = {}) {
       draw()
     },
     // 판정은 지금 화면에 그린 조준점이 아니라 실제 겨눈 방향(화면 밖이어도)으로
-    fire() {
-      if (!clay || resolved || shots >= 2) return null
-      shots++
-      let r = judgeShot({ clay, tSec: simT, ray: rayFromScreen(cam, aim.u, aim.v), patternScale: options.patternScale, lead: options.lead })
+    fire(k = 0) {
+      const duel = aims.length > 1
+      if (!clay || resolved || !aims[k] || used[k] >= shotsEach || (duelHit && duelHit.by.includes(k))) return null
+      used[k]++; shots++
+      const { aim } = aims[k]
+      // 1대1에서 상대가 먼저 맞힌 뒤라면 클레이는 이미 깨진 자리(그 순간 위치)로 판정
+      let r = judgeShot({ clay, tSec: duelHit ? duelHit.t : simT, ray: rayFromScreen(cam, aim.u, aim.v), patternScale: options.patternScale, lead: options.lead })
       // 리드를 끈 연습에선 보이는 대로 맞는다: 크게 그린 클레이에 산탄 원이 닿으면 명중
       if (options.hitBox > 0 && !options.lead && !r.hit && r.patternR > 0) {
-        const p = project(cam, clayAt(clay, simT).pos), a = aimPxOf()
+        const p = project(cam, clayAt(clay, duelHit ? duelHit.t : simT).pos), a = aimPxOf(k)
         if (p) {
           const R = drawnSize(p) / 2, d = Math.hypot(a.px - p.px, a.py - p.py)
           if (d <= R * options.hitBox + (f * r.patternR) / r.dist) r = { ...r, hit: true, smoke: d <= 0.2 * R * options.hitBox, missM: 0 }
         }
       }
-      const miss = r.hit || !(r.patternR > 0) ? undefined : missSide(r.tAt)
-      const out = { ...r, final: r.hit || shots >= 2, ...(miss ? { miss } : {}) }
+      const miss = r.hit || !(r.patternR > 0) || duelHit ? undefined : missSide(r.tAt, k)
+      const allUsed = used.every((u) => u >= shotsEach)
+      const out = { ...r, k, final: duel ? false : r.hit || shots >= 2, ...(miss ? { miss } : {}) }
       // 산탄이 퍼진 원을 잠깐 남긴다: 얼마나 빗나갔는지, 리드가 무엇인지 눈으로 보이게
-      if (r.patternR > 0) { const a = aimPxOf(); particles.push({ kind: 'ring', x: a.px, y: a.py, vx: 0, vy: 0, r: (f * r.patternR) / r.dist, life: 0.7, age: 0 }) }
+      if (r.patternR > 0) { const a = aimPxOf(k); particles.push({ kind: 'ring', x: a.px, y: a.py, vx: 0, vy: 0, r: (f * r.patternR) / r.dist, life: 0.7, age: 0 }) }
+      if (duel) {
+        if (r.hit && duelHit) duelHit.by.push(k)
+        else if (r.hit) { duelHit = { at: lastMs, t: simT, by: [k], out }; const p = project(cam, clayAt(clay, simT).pos); if (p) burst(p.px, p.py, (f * CLAY_D * SHOW_SCALE) / p.depth, r.smoke) }
+        else if (allUsed && !duelHit) resolve({ ...out, by: [], final: true })
+        return out
+      }
       if (r.hit) {
         const p = project(cam, clayAt(clay, simT).pos)
         if (p) burst(p.px, p.py, (f * CLAY_D * SHOW_SCALE) / p.depth, r.smoke)

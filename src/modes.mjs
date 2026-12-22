@@ -1,7 +1,7 @@
 // 수업 모드: 영점사격 / 연습(쉬움·보통·어려움) / 스테이지 / 평가
 import { LEVELS } from './settings.mjs'
 
-export const MODES = Object.freeze({ zero: '영점사격', practice: '연습', stage: '스테이지', eval: '평가' })
+export const MODES = Object.freeze({ zero: '영점사격', practice: '연습', stage: '스테이지', eval: '평가', team: '조별 대결', duel: '1대1' })
 export const modeLabel = (s) => (s.mode === 'practice' ? `연습 ${LEVELS[s.level]?.label ?? ''}`.trim() : MODES[s.mode] ?? '')
 
 // 평가: 모두 같은 조건. 보통보다 빠르고 판정이 빡빡하지만 리드는 요구하지 않는다
