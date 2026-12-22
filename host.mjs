@@ -145,7 +145,7 @@ function sendSeat(peerId) {
   const st = session.studentOf(peerId)
   if (!st) return sendRoster(peerId)
   const cur = session.isCurrent(st.id)
-  link.send(peerId, { t: 'seat', name: st.name, squad: st.squad, pad: cur ? padOf(st.id) : null, turn: cur, note: cur ? '' : session.lineup() ? '1대1 선수로 뽑히면 진동이 울려요.' : `지금 ${session.current()}조가 쏘고 있어요. 기다려요.` })
+  link.send(peerId, { t: 'seat', name: st.name, squad: st.squad, pad: cur ? padOf(st.id) : null, turn: cur, note: cur ? '' : session.lineup() ? (settings.mode === 'duel' ? '1대1 선수로 뽑히면 진동이 울려요.' : '선생님이 부르면 진동이 울려요.') : `지금 ${session.current()}조가 쏘고 있어요. 기다려요.` })
 }
 
 function onMessage(id, raw) {
@@ -332,13 +332,14 @@ function renderLobby() {
   stage.classList.toggle('zeroing', !!zeroing)
   const pads = session.pads()
   $('count').textContent = `${clsLabel} ${session.total()}명 중 ${session.joinedCount()}명 들어왔어요`
-  const duel = !!session.lineup()
-  $('squad').textContent = duel ? '1대1' : `지금 ${session.current()}조`
+  const duel = settings.mode === 'duel', lu = session.lineup()
+  $('squad').textContent = duel ? '1대1' : lu ? '직접 고른 학생' : `지금 ${session.current()}조`
   const many = session.squads().length > 1
-  $('nextBtn').hidden = !many || duel
+  $('nextBtn').hidden = (!many && !lu) || duel
   renderDuelPick()
-  $('nextBtn').textContent = `다음: ${session.nextLabel()}조`
-  $('nextBtn').disabled = !!game
+  $('nextBtn').textContent = lu ? '조 순서로 돌아가기' : `다음: ${session.nextLabel()}조`
+  $('pickBtn').hidden = duel || !!lu
+  $('nextBtn').disabled = !!game; $('pickBtn').disabled = !!game
   $('startBtn').disabled = !!game || !session.canStart() || !!zeroing
   const busy = pads.filter((p) => p.status === 'zeroing').map((p) => p.name)
   $('waitNote').textContent = busy.length ? `${busy.join(', ')} 영점 맞추는 중` : ''
@@ -384,27 +385,31 @@ $('bkSave').addEventListener('click', () => saveBackup(panelCtx))
 $('reqOk').addEventListener('click', () => answerTransfer(true))
 $('reqNo').addEventListener('click', () => answerTransfer(false))
 
-// 1대1 선수 고르기: 들어온 학생 누구나(조 무관). 바뀐 학생 폰에는 차례·대기를 다시 알린다
+// 사대에 설 학생 직접 고르기: 1대1 선수, 평가 보충 응시, 시범 사격 등. 들어온 학생 누구나(조 무관)
 function renderDuelPick() {
-  const box = $('duelPick'), lu = session.lineup()
+  const box = $('duelPick'), lu = session.lineup(), duel = settings.mode === 'duel', max = duel ? 2 : session.stations()
   box.hidden = !lu
   if (!lu) return
+  $('pickTitle').textContent = duel ? '1대1 선수 고르기' : `사대에 설 학생 고르기 (${max}명까지)`
+  $('pickNote').textContent = duel ? '먼저 누른 학생이 파랑, 다음이 빨강. 다시 누르면 빠져요' : '평가 보충 응시, 시범 사격처럼 조와 상관없이 쏠 때. 기록은 원래 조로 남아요'
   $('duelChips').replaceChildren(...studentsOf(roster, pick.grade, pick.cls).map((s) => {
-    const k = lu.indexOf(s.id), b = Object.assign(document.createElement('button'), { type: 'button', className: k >= 0 ? TINT[k] : '', textContent: s.name })
-    if (k >= 0) b.append(Object.assign(document.createElement('small'), { textContent: TINT_KO[k] }))
+    const k = lu.indexOf(s.id), b = Object.assign(document.createElement('button'), { type: 'button', className: k < 0 ? '' : duel ? TINT[k] : 'on', textContent: s.name })
+    if (k >= 0) b.append(Object.assign(document.createElement('small'), { textContent: duel ? TINT_KO[k] : `${k + 1}번 사대` }))
     b.disabled = !session.peerOf(s.id) || !!game
     b.title = session.peerOf(s.id) ? '' : '아직 안 들어왔어요'
-    b.addEventListener('click', () => setDuelists(k >= 0 ? lu.filter((x) => x !== s.id) : lu.length >= 2 ? (toast('두 명까지예요. 바꿀 학생을 먼저 눌러 빼세요.'), lu) : [...lu, s.id]))
+    b.addEventListener('click', () => setDuelists(k >= 0 ? lu.filter((x) => x !== s.id) : lu.length >= max ? (toast(`${max}명까지예요. 바꿀 학생을 먼저 눌러 빼세요.`), lu) : [...lu, s.id]))
     return b
   }))
 }
 function setDuelists(next) {
-  const before = session.lineup() ?? []
-  if (game || next.join() === before.join()) return
+  const before = session.lineup()
+  if (game || (next && before && next.join() === before.join())) return
   session.setLineup(next)
   zeroQueue = zeroQueue.filter((x) => session.isCurrent(x))
   if (zeroing && !session.isCurrent(zeroing.sid)) cancelZero()
-  for (const sid of new Set([...before, ...next])) { const p = session.peerOf(sid); if (p) sendSeat(p) }
+  // 조 ↔ 직접 고르기를 오가면 반 전체의 차례가 바뀌니 모두에게, 아니면 바뀐 학생에게만 알린다
+  const who = !before || !next ? studentsOf(roster, pick.grade, pick.cls).map((s) => s.id) : [...new Set([...before, ...next])]
+  for (const sid of who) { const p = session.peerOf(sid); if (p) sendSeat(p) }
   pumpZero(); renderLobby()
 }
 
@@ -425,7 +430,8 @@ function nextSquad() {
   for (const s of studentsOf(roster, pick.grade, pick.cls)) { const p = session.peerOf(s.id); if (p) sendSeat(p) }
   renderLobby()
 }
-$('nextBtn').addEventListener('click', () => { if (!game) nextSquad() })
+$('nextBtn').addEventListener('click', () => { if (!game) session.lineup() ? setDuelists(null) : nextSquad() })
+$('pickBtn').addEventListener('click', () => { if (!game) setDuelists([]) })
 $('startBtn').addEventListener('click', startGame)
 
 // ---------- 교대 사격 ----------
@@ -720,7 +726,8 @@ function showResult(rows, mode, saved, round = 0) {
   const up = rows.reduce((b, r) => (r.delta > 0 && (!b || r.delta > b.delta) ? r : b), null)
   const n = Math.max(10, ...rows.map((r) => r.p.res.length))
   const rounds = mode === 'eval' && settings.evalRounds > 1
-  $('resTitle').textContent = mode === 'duel' ? '1대1 결과' : round ? `${session.current()}조 ${round}라운드 결과` : `${session.current()}조 결과`
+  const who = session.lineup() ? '직접 고른 학생' : `${session.current()}조`
+  $('resTitle').textContent = mode === 'duel' ? '1대1 결과' : round ? `${who} ${round}라운드 결과` : `${who} 결과`
   $('resNote').textContent = `${clsLabel}, ${modeLabel(settings)}${mode === 'practice' ? `, 1인당 클레이 ${settings.shots}개` : mode === 'team' ? `, 1인당 클레이 ${settings.teamClays}개, 연습 보통 조건` : mode === 'duel' ? `, 클레이 ${settings.duelClays}개, 먼저 맞히면 1점` : ''}${mode === 'eval' ? `, 라운드당 클레이 ${settings.evalClays}개${rounds ? `, ${round || settings.evalRounds}/${settings.evalRounds}라운드${round ? '' : ' 합계'}` : ''}` : ''}${saved ? '' : '. 기록 저장에 실패했어요'}`
   const head = ['사대', '이름', mode === 'zero' ? '영점 3번' : '클레이', mode === 'zero' ? '최고 탄착군' : mode === 'stage' || mode === 'duel' ? '점수' : '명중률', mode === 'stage' ? '도달 단계' : mode === 'zero' || mode === 'duel' ? '' : '첫 발 명중', mode === 'stage' || mode === 'zero' || mode === 'duel' || round ? '' : '지난번보다']
   $('resHead').replaceChildren(...head.map((t) => el('span', '', t)))
@@ -744,7 +751,7 @@ function showResult(rows, mode, saved, round = 0) {
   }))
   // 조 대항(스테이지 점수, 조별 대결 명중률): 이 조 평균과 지금까지 쏜 조 순위. 인원이 달라 평균
   const team = $('resTeam'), shotRows = rows.filter((r) => r.shot), unit = mode === 'team' ? '%' : '점'
-  team.hidden = !((mode === 'stage' || mode === 'team') && !round && shotRows.length)
+  team.hidden = !((mode === 'stage' || mode === 'team') && !round && shotRows.length && !session.lineup())
   if (!team.hidden) {
     const cur = session.current()
     squadAvg.set(cur, mode === 'team' ? Math.round((100 * shotRows.reduce((a, r) => a + r.p.hits, 0)) / shotRows.reduce((a, r) => a + r.p.clays, 0)) : Math.round(shotRows.reduce((a, r) => a + r.st.score, 0) / shotRows.length))
@@ -758,8 +765,8 @@ function showResult(rows, mode, saved, round = 0) {
   }
   const many = session.squads().length > 1
   // 한 조뿐인 반은 '같은 조 한 번 더'나 '처음으로'만
-  $('resNext').hidden = !many && !round && mode !== 'duel'
-  $('resNext').textContent = mode === 'duel' ? '다음 대결 고르기' : round ? `${round + 1}라운드 시작` : `다음: ${session.nextLabel()}조`
+  $('resNext').hidden = !many && !round && !session.lineup()
+  $('resNext').textContent = mode === 'duel' ? '다음 대결 고르기' : session.lineup() && !round ? '다른 학생 고르기' : round ? `${round + 1}라운드 시작` : `다음: ${session.nextLabel()}조`
   $('resAgain').hidden = !!round
   $('resAgain').textContent = mode === 'duel' ? '같은 두 명 한 번 더' : '같은 조 한 번 더'
   stage.dataset.s = 'result'
@@ -775,7 +782,7 @@ $('resAgain').addEventListener('click', () => {
 $('resNext').addEventListener('click', () => {
   if (game?.brk) return nextRound()
   if (game || !session) return
-  if (session.lineup()) setDuelists([]); else nextSquad()
+  if (session.lineup()) setDuelists([]); else nextSquad()   // 직접 고른 학생 다음엔 다시 고르기
   stage.dataset.s = 'lobby'
   renderLobby()
 })
