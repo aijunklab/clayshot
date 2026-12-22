@@ -65,10 +65,11 @@ const makeLink = () => phoneLink({
     else if (m.t === 'state' && m.phase === 'aim') { gesture.reset(); go('aim') }   // 자세가 틀려 콜이 안 됐다: 다시 준비 동작
     else if (m.t === 'state' && m.phase === 'pull') go('pull', { result: null })
     else if (m.t === 'state' && m.phase === 'flying') go('flying', { shotsLeft: 2, result: null })
+    else if (m.t === 'stage') { state.lv = m; navigator.vibrate?.(m.ok ? [60, 60, 60, 60, 200] : [300]); state.phase === 'result' ? render() : go('result') }
     else if (m.t === 'me') { clearTimeout(resultTimer); showMe(m) }
     else if (m.t === 'result') {
       if (m.hit) navigator.vibrate?.([30, 40, 80])
-      go('result', { result: m })
+      go('result', { result: m, lv: null })
       clearTimeout(resultTimer)
       resultTimer = setTimeout(() => go('wait'), 1500)   // 다음 차례는 큰 화면이 'aim'으로 알려 준다
     }

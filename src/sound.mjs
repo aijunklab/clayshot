@@ -13,7 +13,16 @@ export function createSound() {
     const g = ctx.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + decay)
     src.connect(f).connect(g).connect(ctx.destination); src.start(t)
   }
+  // 짧은 음 몇 개: 단계 통과는 올라가고, 멈춤은 내려간다
+  const tones = (fs, gap = 0.11) => fs.forEach((f, i) => {
+    const t = ctx.currentTime + i * gap, o = ctx.createOscillator(), g = ctx.createGain()
+    o.type = 'triangle'; o.frequency.value = f
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4)
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.45)
+  })
   return {
+    clear: () => tones([523, 659, 784, 1047]),
+    stop: () => tones([392, 330, 262], 0.16),
     unlock: () => ctx.resume(),
     shot() {
       burst({ sec: 0.6, filter: 'lowpass', freq: 900, gain: 1.4, decay: 0.45 })

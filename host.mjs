@@ -4,11 +4,11 @@ import { createRange } from './src/range.mjs'
 import { hostLink } from './src/link.mjs'
 import { sanitizeMessage } from './src/protocol.mjs'
 import { createSound } from './src/sound.mjs'
-import { parseSettings, LEVELS } from './src/settings.mjs'
+import { parseSettings, sanitizeSettings, LEVELS } from './src/settings.mjs'
 import { fitZero, applyZero, zeroTargets, onScreenCm } from './src/zero.mjs'
 import { sanitizeRoster, classesOf, studentsOf } from './src/roster.mjs'
 import { sanitizeRecords, addRecords } from './src/records.mjs'
-import { modeLabel, stageParams, createStageRun, evalDirections, EVAL_LEVEL } from './src/modes.mjs'
+import { modeLabel, stageParams, stagePass, createStageRun, evalDirections, EVAL_LEVEL, STAGE } from './src/modes.mjs'
 import { createSession } from './src/session.mjs'
 import { openPanel, closePanel } from './src/host-panels.mjs'
 import { growthOf, prevDayRate } from './src/growth.mjs'
@@ -51,7 +51,9 @@ function setSettings(next) {
 // ---------- 첫 화면 ----------
 let pick = { grade: null, cls: null }
 function renderHome() {
-  $('modeNow').textContent = modeLabel(settings)
+  $('modeNow').textContent = modeLabel(settings) + (settings.mode === 'practice' ? ` ${settings.shots}개` : settings.mode === 'eval' ? ` ${settings.evalRounds}라운드 × ${settings.evalClays}개` : '')
+  for (const o of $('menu').querySelectorAll('[data-show]')) o.hidden = o.dataset.show !== settings.mode
+  for (const c of $('menu').querySelectorAll('[data-v]')) c.setAttribute('aria-pressed', String(settings[c.parentNode.dataset.set] === Number(c.dataset.v)))
   for (const b of $('menu').querySelectorAll('[data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === settings.mode && (!b.dataset.level || b.dataset.level === settings.level)))
   const cl = classesOf(roster), entry = $('entry')
   if (!cl.length) {
@@ -85,11 +87,19 @@ function saveClass() { settings = { ...settings, lastClass: { ...pick } }; store
 const menu = $('menu'), modeBtn = $('modeBtn')
 const closeMenu = () => { menu.hidden = true; modeBtn.setAttribute('aria-expanded', 'false') }
 modeBtn.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; modeBtn.setAttribute('aria-expanded', String(!menu.hidden)) })
+// 연습·평가는 고르면 바로 아래에 횟수 칸이 펼쳐진다. 메뉴는 바깥을 누르면 닫힌다
+for (const c of menu.querySelectorAll('.chips')) c.replaceChildren(...c.dataset.opts.split(',').map((v) => {
+  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: v + c.dataset.unit })
+  b.dataset.v = v
+  return b
+}))
 menu.addEventListener('click', (e) => {
+  const c = e.target.closest('[data-v]')
+  if (c) return setSettings(sanitizeSettings({ ...settings, [c.parentNode.dataset.set]: Number(c.dataset.v) }))
   const b = e.target.closest('[data-mode]')
   if (!b) return
   setSettings({ ...settings, mode: b.dataset.mode, ...(b.dataset.level ? { level: b.dataset.level } : {}) })
-  closeMenu(); modeBtn.focus()
+  if (b.dataset.mode !== 'practice' && b.dataset.mode !== 'eval') { closeMenu(); modeBtn.focus() }
 })
 document.addEventListener('click', (e) => {
   if (!menu.hidden && !menu.contains(e.target)) closeMenu()
@@ -269,7 +279,7 @@ function enterLobby() {
   $('code').textContent = code
   $('modeNote').textContent = `${clsLabel}, ${modeLabel(settings)} 모드`
   link = hostLink({ code, signal, onPeer: (id) => { const st = session.studentOf(id); if (!st) return sendRoster(id); rejoined(st.id); sendSeat(id) }, onMessage })
-  if (local) window.__host = { code, session: () => session, game: () => game }
+  if (local) window.__host = { code, session: () => session, game: () => game, banner }
   range.setOptions(practiceOpts())
   // 큰 클레이가 돌며 작아져 트랩하우스 안으로 들어가고, 그 자리에 사격장이 열린다
   const s = stage.getBoundingClientRect(), h = hero.getBoundingClientRect()
@@ -348,8 +358,6 @@ function startGame() {
   const order = session.turnOrder()
   const per = new Map(order.map((sid) => [sid, { clays: 0, hits: 0, first: 0, res: [], rounds: 0, rh: [], rf: [], run: createStageRun(), dirs: evalDirections(settings.evalClays * settings.evalRounds, Math.random) }]))
   game = { order, per, idx: -1, active: null, shotsThisClay: 0, voidClay: false, busy: true, lastMiss: null, round: 1, brk: false }
-  const [a, ...rest] = modeLabel(settings).split(' ')
-  $('pillMode').replaceChildren(a, ...(rest.length ? [Object.assign(document.createElement('span'), { textContent: rest.join(' ') })] : []))
   for (const sid of order) send(sid, { t: 'state', phase: 'wait' })
   stage.dataset.s = 'game'
   renderCard()
@@ -424,9 +432,15 @@ range.onResolve((r) => {
     const ri = game.round - 1
     p.rh[ri] = (p.rh[ri] ?? 0) + (r.hit ? 1 : 0); p.rf[ri] = (p.rf[ri] ?? 0) + (first ? 1 : 0)
     if (settings.mode === 'stage') {
-      const before = p.run.state().stage, st = p.run.shot(r.hit, first)
+      const before = p.run.state().stage, st = p.run.shot(r.hit, first), last = p.res.slice(-STAGE.clays)
+      // 단계가 바뀌는 건 그 단계 5개를 다 쏜 순간뿐이라, 마지막 5개가 곧 그 단계 기록이다
+      const passed = last.filter(Boolean).length >= stagePass(before)
       if (st.done) session.setDone(sid)
-      else if (st.stage > before) setTimeout(() => callout(`${st.stage}단계로`, 'hit', 1500), 1300)
+      if (st.stage > before || st.done) {
+        const prevBest = Math.max(-1, ...records.filter((x) => x.sid === sid && x.mode === 'stage').map((x) => x.score))
+        lvBanner = { up: st.stage > before, all: st.done && passed && before === STAGE.max, n: before, end: st.stage, score: st.score, res: last, need: stagePass(before), best: st.done && prevBest >= 0 && st.score > prevBest }
+        send(sid, { t: 'stage', n: before, ok: st.stage > before || lvBanner.all })
+      }
     } else if (p.clays >= (settings.mode === 'eval' ? settings.evalClays * game.round : settings.shots)) session.setDone(sid)
     if (r.hit) {
       sound?.smash(r.smoke)
@@ -436,10 +450,13 @@ range.onResolve((r) => {
     else callout('실중', '', 1300)
     send(sid, { t: 'result', seq: (p.clays + p.rounds) % 10000, hit: r.hit, smoke: r.smoke })
   }
+  const showLv = lvBanner
+  lvBanner = null
+  if (showLv) setTimeout(() => banner(showLv), 900)
   game.voidClay = false
   renderCard()
   const g = game
-  setTimeout(() => { if (game !== g) return; game.busy = false; nextTurn() }, 1700)
+  setTimeout(() => { if (game !== g) return; game.busy = false; nextTurn() }, showLv ? 3600 : 1700)
 })
 
 function finishZeroRound(sid, ok) {
@@ -584,6 +601,25 @@ $('endBtn').addEventListener('click', () => {
   finishSquad(true)
 })
 
+// ---------- 스테이지 단계 띠 ----------
+let lvBanner = null, bannerTimer = 0
+// 단계가 바뀌는 순간만 가운데를 가로지르는 띠(약 2.5초). 다른 판정은 기록 띠 위 작은 알약 그대로
+function banner(b) {
+  const t = b.all ? '10단계 완주' : b.up ? `${b.n}단계 통과` : `${b.end}단계에서 멈춤`
+  const next = b.up ? `${b.n + 1}단계로` : `${b.score}점${b.best ? ', 내 최고 기록' : ''}`
+  const hits = b.res.filter(Boolean).length
+  $('bnTitle').textContent = t
+  $('bnNext').textContent = next
+  $('bnSub').textContent = b.up ? `5개 중 ${hits}개 명중. 다음은 더 빠르고 더 빡빡해요` : b.all ? '마지막 단계까지 다 깼어요' : `5개 중 ${hits}개 명중, ${b.need}개가 필요했어요`
+  $('bnDots').replaceChildren(...b.res.map((h, i) => Object.assign(document.createElement('i'), { className: h ? 'o' : 'x', style: `animation-delay:${0.35 + i * 0.12}s` })))
+  const el = $('banner')
+  el.className = 'banner ' + (b.up || b.all ? 'up' : 'down')
+  el.hidden = false; void el.offsetWidth; el.classList.add('show')
+  b.up || b.all ? sound?.clear() : sound?.stop()
+  clearTimeout(bannerTimer)
+  bannerTimer = setTimeout(() => { el.hidden = true }, 2600)
+}
+
 // ---------- 화면 조각 ----------
 let callTimer = 0
 function callout(text, kind = '', ms = 0) {
@@ -594,8 +630,16 @@ function callout(text, kind = '', ms = 0) {
   if (ms) callTimer = setTimeout(() => (c.hidden = true), ms)
 }
 
+// 왼쪽 위 알약: 스테이지는 지금 단계와 통과까지 남은 것, 나머지는 모드 이름
+function modePill() {
+  const a = game?.active && game.per.get(game.active)
+  const [m, ...rest] = settings.mode === 'stage' && a ? [`${a.run.state().stage}단계`, `맞힌 ${a.run.progress().hits} / 5, ${a.run.progress().need}개면 통과`] : modeLabel(settings).split(' ')
+  $('pillMode').replaceChildren(m, ...(rest.length ? [Object.assign(document.createElement('span'), { textContent: rest.join(' ') })] : []))
+}
+
 function renderCard() {
   if (!game) return
+  modePill()
   const card = $('card')
   card.style.gridTemplateColumns = `repeat(${Math.max(5, game.order.length)}, 1fr) 13cqw`
   const cells = game.order.map((sid) => {

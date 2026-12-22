@@ -1,5 +1,5 @@
 // 핸드폰 화면에 무엇을 쓸지. 화면 하나에 제목·설명·큰 버튼 하나
-export function phoneView({ phase, shotsLeft = 2, result, seat } = {}) {
+export function phoneView({ phase, shotsLeft = 2, result, seat, lv } = {}) {
   switch (phase) {
     case 'pick': return { title: '내 이름 고르기', body: '이 반 명단이에요. 내 번호와 이름을 누르세요.' }
     case 'wait': return { title: `${seat?.squad ?? ''}조 대기 중`, body: seat?.note || '차례가 오면 진동이 울려요. 화면을 꺼 두어도 돼요.' }
@@ -12,6 +12,10 @@ export function phoneView({ phase, shotsLeft = 2, result, seat } = {}) {
     case 'pull': return { title: '풀!', body: '곧 클레이가 나가요. 그대로 겨누고 기다리세요.' }
     case 'flying': return { title: '쏘세요', body: `화면 아무 데나 누르면 발사. ${shotsLeft}발 남았어요.` }
     case 'result': {
+      // 스테이지 단계가 바뀐 클레이: 명중·실중보다 단계 소식이 먼저
+      if (lv?.ok && lv.n >= 10) return { title: '10단계 완주!', body: '마지막 단계까지 다 깼어요.' }
+      if (lv?.ok) return { title: `${lv.n}단계 통과!`, body: `다음은 ${lv.n + 1}단계. 더 빠르고 더 빡빡해요.` }
+      if (lv) return { title: `${lv.n}단계에서 멈춤`, body: '내 기록은 큰 화면과 다음 화면에서 확인해요.' }
       const title = result?.hit ? (result.smoke ? '스모크볼' : '명중') : '실중'
       return { title, body: result?.hit ? '다음 클레이를 준비하세요.' : '클레이가 그대로 날아갔어요.' }
     }

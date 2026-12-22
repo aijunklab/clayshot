@@ -33,3 +33,8 @@ test('이름 고르기, 대기, 차례 화면', () => {
 test('me: 내 기록 화면은 제목·설명 없이 기록 영역만', () => {
   assert.deepEqual(phoneView({ phase: 'me' }), { title: '', body: '' })
 })
+
+test('result + 단계 알림: 통과·멈춤이 제목', () => {
+  assert.equal(phoneView({ phase: 'result', result: { hit: true }, lv: { n: 3, ok: true } }).title, '3단계 통과!')
+  assert.equal(phoneView({ phase: 'result', result: { hit: false }, lv: { n: 5, ok: false } }).title, '5단계에서 멈춤')
+})

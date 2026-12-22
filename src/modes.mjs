@@ -9,17 +9,29 @@ export const EVAL_LEVEL = Object.freeze({ speed: 30, patternScale: 1.1, lead: fa
 
 export const STAGE = Object.freeze({ clays: 5, pass: 3, max: 10 })
 
+// 단계표: 단계마다 체감이 오도록 크게 뛴다. 1단계 = 연습 쉬움, 5단계에 판정이 실제 크기, 6단계부터 리드(앞을 쏴야 맞음), 8단계부터 4개 통과
+// speed m/s, patternScale = 산탄 퍼짐, hitBox = 크게 그린 클레이 중 명중으로 쳐 주는 비율
+const STAGES = [
+  { speed: LEVELS.easy.speed, patternScale: LEVELS.easy.patternScale, hitBox: LEVELS.easy.hitBox, lead: false, pass: 3 },
+  { speed: 25, patternScale: 1.5, hitBox: 0.6, lead: false, pass: 3 },
+  { speed: 28, patternScale: 1.25, hitBox: 0.3, lead: false, pass: 3 },
+  { speed: 30, patternScale: 1.1, hitBox: 0.15, lead: false, pass: 3 },
+  { speed: 32, patternScale: 1, hitBox: 0, lead: false, pass: 3 },
+  { speed: 30, patternScale: 1.2, hitBox: 0, lead: true, pass: 3 },   // 리드가 처음 나오는 단계: 속도는 살짝 늦춘다
+  { speed: 32, patternScale: 1.1, hitBox: 0, lead: true, pass: 3 },
+  { speed: 34, patternScale: 1, hitBox: 0, lead: true, pass: 4 },
+  { speed: 36, patternScale: 0.95, hitBox: 0, lead: true, pass: 4 },
+  { speed: 38, patternScale: 0.9, hitBox: 0, lead: true, pass: 4 },
+]
+const stageRow = (n) => STAGES[Math.min(STAGES.length, Math.max(1, n)) - 1]
+export const stagePass = (n) => stageRow(n).pass
+
 export function stageParams(n) {
-  const k = Math.max(0, n - 1), e = LEVELS.easy
-  return {
-    speed: Math.min(35, e.speed + 1.2 * k),
-    patternScale: Math.max(0.9, e.patternScale * 0.93 ** k),
-    hitBox: Math.max(0, e.hitBox - 0.12 * k),
-    lead: n >= 6,
-  }
+  const { pass, ...p } = stageRow(n)
+  return p
 }
 
-// 명중 1점, 1발째에 맞히면 1점 더. 한 단계 5개 중 3개를 맞혀야 다음 단계
+// 명중 1점, 1발째에 맞히면 1점 더. 한 단계 5개 중 통과 개수(stagePass)를 맞혀야 다음 단계
 export function createStageRun() {
   let stage = 1, score = 0, inStage = 0, hitsInStage = 0, done = false
   return {
@@ -28,14 +40,16 @@ export function createStageRun() {
       inStage++
       if (hit) { hitsInStage++; score += first ? 2 : 1 }
       if (inStage === STAGE.clays) {
-        if (hitsInStage < STAGE.pass || stage === STAGE.max) done = true
+        if (hitsInStage < stagePass(stage) || stage === STAGE.max) done = true
         else { stage++; inStage = 0; hitsInStage = 0 }
       }
       return this.state()
     },
     state: () => ({ stage, score, done }),
+    progress: () => ({ shot: inStage, hits: hitsInStage, need: stagePass(stage) }),
   }
 }
+
 
 // 방향 비율은 모두 같게(정면 4할, 나머지 좌우 반씩), 순서만 섞는다: 앞사람 순서를 외워도 소용없게
 export function evalDirections(n, rand) {

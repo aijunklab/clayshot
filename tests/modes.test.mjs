@@ -39,10 +39,24 @@ test('스테이지는 최대 단계를 넘기면 끝', () => {
   assert.equal(run.state().stage, STAGE.max)
 })
 
-test('단계가 오를수록 어려워진다', () => {
-  assert.ok(stageParams(5).speed > stageParams(1).speed)
-  assert.ok(stageParams(5).hitBox < stageParams(1).hitBox)
-  assert.equal(stageParams(5).lead, false)
-  assert.equal(stageParams(6).lead, true)
-  assert.ok(stageParams(99).speed <= 35 && stageParams(99).patternScale >= 0.9 && stageParams(99).hitBox >= 0)
+test('단계마다 눈에 띄게 어려워진다: 1단계는 연습 쉬움, 6단계부터 리드', () => {
+  const e = LEVELS.easy
+  assert.deepEqual([stageParams(1).speed, stageParams(1).patternScale, stageParams(1).hitBox, stageParams(1).lead], [e.speed, e.patternScale, e.hitBox, false])
+  for (let n = 2; n <= 5; n++) assert.ok(stageParams(n).hitBox < stageParams(n - 1).hitBox && stageParams(n).speed > stageParams(n - 1).speed, `${n}단계`)
+  assert.equal(stageParams(5).hitBox, 0)
+  assert.equal(stageParams(5).lead, false); assert.equal(stageParams(6).lead, true)
+  for (let n = 7; n <= 10; n++) assert.ok(stageParams(n).speed > stageParams(n - 1).speed && stageParams(n).patternScale < stageParams(n - 1).patternScale, `${n}단계`)
+  assert.deepEqual(stageParams(99), stageParams(10))
+})
+
+test('8단계부터는 5개 중 4개를 맞혀야 통과, 진행 상황을 알려 준다', () => {
+  const run = createStageRun()
+  for (let i = 0; i < 7 * STAGE.clays; i++) run.shot(true, true)
+  assert.equal(run.state().stage, 8)
+  assert.deepEqual(run.progress(), { shot: 0, hits: 0, need: 4 })
+  ;[true, true, true].forEach((h) => run.shot(h, true))
+  assert.deepEqual(run.progress(), { shot: 3, hits: 3, need: 4 })
+  ;[false, false].forEach((h) => run.shot(h, false))
+  assert.equal(run.state().done, true)
+  assert.equal(run.state().stage, 8)
 })

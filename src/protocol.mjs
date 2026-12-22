@@ -23,6 +23,7 @@ const shapes = {
   me: (m) => str(m.head, 30) && str(m.big, 8) && str(m.sub, 60) && Array.isArray(m.days) && m.days.length <= 20 && m.days.every(dayItem) && Array.isArray(m.bests) && m.bests.length <= 3 && m.bests.every(bestItem) &&
     { head: m.head, big: m.big, sub: m.sub, days: m.days.map(({ d, r, l }) => ({ d, r, l })), bests: m.bests.map(({ k, v, d }) => ({ k, v, d })) },
   unpick: () => ({}),
+  stage: (m) => Number.isInteger(m.n) && m.n >= 1 && m.n <= 10 && typeof m.ok === 'boolean' && { n: m.n, ok: m.ok },
   state: (m) => PHASES.includes(m.phase) && { phase: m.phase },
 }
 

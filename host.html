@@ -43,6 +43,10 @@
   .menu .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3cqw; }
   .menu .row button { text-align: center; }
   .menu [aria-checked="true"], .menu [aria-checked="true"]:hover { background: var(--ink2); color: #fff; }
+  .menu .opt { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .5cqw 1cqw; padding: .6cqw 1cqw .9cqw; margin: -.1cqw 0 .2cqw; background: #f6f5f1; border-radius: .6cqw; font-size: 1cqw; color: var(--sub2); font-weight: 600; }
+  .menu .chips { display: flex; gap: .3cqw; }
+  .menu .chips button { flex: 1; text-align: center; padding: .45cqw .3cqw; font-size: 1cqw; background: #fff; box-shadow: inset 0 0 0 .08cqw #e2ded5; }
+  .menu .chips [aria-pressed="true"], .menu .chips [aria-pressed="true"]:hover { background: var(--ink2); color: #fff; box-shadow: none; }
   .title { position: absolute; left: 0; right: 0; top: 13.5cqw; margin: 0; text-align: center; font-weight: 900; font-size: 15.5cqw; line-height: .9; letter-spacing: -.035em; }
   .title span { display: inline-block; transition: transform .9s var(--ease), opacity .5s; }
   .hero { position: absolute; left: 50%; top: 22.5cqw; width: 38cqw; transform: translate(-50%, 0) rotate(-6deg); filter: drop-shadow(0 2.2cqw 2cqw rgba(60,40,20,.28)); z-index: 3; }
@@ -131,6 +135,23 @@
   .delta { font-family: var(--num); font-weight: 700; font-size: 1.5cqw; } .delta.up { color: #2f7a3e; } .delta.dn { color: #b4471f; } .delta.new { font-family: var(--text); font-size: 1.05cqw; color: #8a857a; font-weight: 600; }
   .result .acts { position: absolute; right: 3cqw; bottom: 2.6cqw; display: flex; gap: 1cqw; }
   .stage[data-s="result"] .call { display: none; }
+
+  /* ---------- 스테이지 단계 띠: 단계가 바뀌는 순간만 ---------- */
+  .banner { position: absolute; left: 0; right: 0; top: 34%; z-index: 7; pointer-events: none; }
+  .banner .in { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 3cqw; align-items: center; justify-content: center; padding: 1.8cqw 4cqw; background: rgba(16,16,15,.93); color: #fff; clip-path: inset(0 100% 0 0); }
+  .banner.show .in { animation: band 2.6s cubic-bezier(.2,.7,.2,1) forwards; }
+  @keyframes band { 0% { clip-path: inset(0 100% 0 0); } 14% { clip-path: inset(0 0 0 0); } 86% { clip-path: inset(0 0 0 0); } 100% { clip-path: inset(0 0 0 100%); } }
+  .banner .bt { grid-row: span 2; display: flex; align-items: baseline; gap: 1.4cqw; }
+  .banner b { font-size: 4.4cqw; font-weight: 900; letter-spacing: -.03em; }
+  .banner .bt span { font-size: 2cqw; font-weight: 700; color: rgba(255,255,255,.7); }
+  .banner.up .bt span::before { content: '→ '; }
+  .banner .dots { display: flex; gap: .7cqw; }
+  .banner .dots i { width: 1.9cqw; height: 1.9cqw; border-radius: 50%; border: .2cqw solid rgba(255,255,255,.35); opacity: .3; animation: dot .3s ease-out forwards; }
+  .banner .dots i.o { background: var(--clay); border-color: var(--clay); }
+  @keyframes dot { from { opacity: .3; transform: scale(.6); } to { opacity: 1; transform: none; } }
+  .banner small { font-size: 1.15cqw; color: rgba(255,255,255,.75); }
+  .banner.up b { color: #fff; } .banner.down .in { background: rgba(30,30,28,.9); }
+  @media (prefers-reduced-motion: reduce) { .banner.show .in { animation: none; clip-path: none; } .banner .dots i { animation: none; opacity: 1; } }
   .stage[data-s="lobby"] .call { bottom: auto; top: 3cqw; }
   .stage[data-s="home"] .call { display: none; }
   .boxes i.o::before { border-color: var(--clay) !important; }
@@ -265,8 +286,10 @@
     <div class="menu" id="menu" role="radiogroup" aria-label="모드" hidden>
       <button type="button" role="radio" data-mode="zero">영점사격<small>표적 3발로 영점 맞추기</small></button>
       <div class="row"><button type="button" role="radio" data-mode="practice" data-level="easy">연습 쉬움</button><button type="button" role="radio" data-mode="practice" data-level="normal">연습 보통</button><button type="button" role="radio" data-mode="practice" data-level="hard">연습 어려움</button></div>
-      <button type="button" role="radio" data-mode="stage">스테이지<small>단계를 올라가며 점수 겨루기</small></button>
-      <button type="button" role="radio" data-mode="eval">평가<small>모두 같은 조건, 기록 저장</small></button>
+      <div class="opt" data-show="practice"><span>1인당 클레이</span><div class="chips" data-set="shots" data-opts="5,10,15,25" data-unit="개"></div></div>
+      <button type="button" role="radio" data-mode="stage">스테이지<small>단계를 깨며 점수 겨루기. 갈수록 빠르고 빡빡해요</small></button>
+      <button type="button" role="radio" data-mode="eval">평가<small>모두 같은 조건, 클레이당 2발, 기록 저장</small></button>
+      <div class="opt" data-show="eval"><span>라운드</span><div class="chips" data-set="evalRounds" data-opts="1,2,3,4" data-unit="라운드"></div><span>라운드당 클레이</span><div class="chips" data-set="evalClays" data-opts="5,10,15,25" data-unit="개"></div></div>
     </div>
     <h1 class="title" aria-label="클레이샷"><span>클</span><span>레</span><span>이</span><span>샷</span></h1>
     <div class="floor"></div>
@@ -303,6 +326,7 @@
     <div class="acts"><button class="gbtn ghost" type="button" id="resAgain">같은 조 한 번 더</button><button class="gbtn" type="button" id="resNext"></button></div>
   </section>
 
+  <div class="banner" id="banner" hidden aria-live="polite"><div class="in"><div class="bt"><b id="bnTitle"></b><span id="bnNext"></span></div><div class="dots" id="bnDots"></div><small id="bnSub"></small></div></div>
   <div class="call" id="call" hidden></div>
   <div id="panelHost"></div>
   <div class="toast" id="toast" hidden></div>

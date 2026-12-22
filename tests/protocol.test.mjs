@@ -54,3 +54,9 @@ test('me: 내 기록은 정해진 모양의 글자·숫자만 통과', () => {
   assert.equal(sanitizeMessage({ ...ok, days: Array(21).fill(ok.days[0]) }), null)
   assert.deepEqual(sanitizeMessage({ t: 'unpick' }), { t: 'unpick' })
 })
+
+test('stage: 단계 통과·멈춤 알림', () => {
+  assert.deepEqual(sanitizeMessage({ t: 'stage', n: 3, ok: true }), { t: 'stage', n: 3, ok: true })
+  assert.equal(sanitizeMessage({ t: 'stage', n: 11, ok: true }), null)
+  assert.equal(sanitizeMessage({ t: 'stage', n: 3, ok: 'y' }), null)
+})
