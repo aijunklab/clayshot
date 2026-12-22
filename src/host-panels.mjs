@@ -57,6 +57,8 @@ function setup(body, ctx) {
   const hold = el('input', { type: 'checkbox', checked: s.holdCheck, onchange: () => ctx.setSettings({ ...ctx.getSettings(), holdCheck: hold.checked }) })
   const shots = el('select', { onchange: () => ctx.setSettings(sanitizeSettings({ ...ctx.getSettings(), shots: Number(shots.value) })) },
     [5, 10, 15, 25].map((n) => el('option', { value: n, textContent: `${n}개`, selected: n === s.shots })))
+  const pickOne = (key, opts, unit) => { const x = el('select', { onchange: () => ctx.setSettings(sanitizeSettings({ ...ctx.getSettings(), [key]: Number(x.value) })) },
+    opts.map((n) => el('option', { value: n, textContent: `${n}${unit}`, selected: n === s[key] }))); return x }
 
   const roster = rosterEditor(ctx)
   body.append(
@@ -66,7 +68,10 @@ function setup(body, ctx) {
     num('distanceM', '사대 거리 (m)', 0.5, 1, 20),
     el('p', { class: 'note', textContent: '교실 TV(폭 약 1.4m)는 3~4m, 체육관 프로젝터(폭 3~4m)는 5~8m가 알맞아요.' }),
     el('h3', { textContent: '경기' }),
-    el('label', {}, '1인당 클레이', shots),
+    el('label', {}, '연습: 1인당 클레이', shots),
+    el('label', {}, '평가: 라운드 수', pickOne('evalRounds', [1, 2, 3, 4], '라운드')),
+    el('label', {}, '평가: 라운드당 클레이', pickOne('evalClays', [5, 10, 15, 25], '개')),
+    el('p', { class: 'note', textContent: '평가는 클레이 하나에 2발까지. 라운드가 끝날 때마다 결과를 보여 주고, 선생님이 다음 라운드를 시작해요.' }),
     num('pullDelay', '풀 신호 뒤 대기 (초)', 0.1, 0, 3),
     el('label', {}, '트랩하우스 위에서만 콜', hold))
 }

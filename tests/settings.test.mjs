@@ -51,3 +51,11 @@ test('withLevel applies a level and keeps the room setup', () => {
   assert.deepEqual([s.level, s.speed, s.lead, s.widthM], ['hard', LEVELS.hard.speed, true, 2.2])
 })
 test('unknown level falls back to normal', () => assert.equal(sanitizeSettings({ level: 'insane' }).level, 'normal'))
+
+test('평가: 라운드 수 1~4, 라운드당 클레이 5/10/15/25', () => {
+  assert.equal(DEFAULT_SETTINGS.evalRounds, 1); assert.equal(DEFAULT_SETTINGS.evalClays, 10)
+  const s = sanitizeSettings({ evalRounds: 3, evalClays: 25 })
+  assert.deepEqual([s.evalRounds, s.evalClays], [3, 25])
+  const b = sanitizeSettings({ evalRounds: 9, evalClays: 7 })
+  assert.deepEqual([b.evalRounds, b.evalClays], [1, 10])
+})

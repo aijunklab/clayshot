@@ -32,3 +32,13 @@ test('기록은 최대 개수를 넘으면 오래된 것부터 버린다', () =>
   assert.equal(out.length, 20000)
   assert.equal(out[0].at, 2)
 })
+
+test('평가 CSV는 라운드별 명중을 칸으로', () => {
+  const csv = toCsv([r({ mode: 'eval', level: 'eval', clays: 20, hits: 13, rh: [6, 7] })], 'eval')
+  assert.match(csv.split('\n')[0], /,1라운드,2라운드,3라운드,4라운드$/)
+  assert.match(csv.split('\n')[1], /,6,7,,$/)
+  assert.deepEqual(sanitizeRecords([r({ rh: [6, 7] })])[0].rh, [6, 7])
+  assert.equal(sanitizeRecords([r({ rh: [1, 2, 3, 4, 5] })]).length, 0)
+  assert.equal(sanitizeRecords([r()])[0].rh, null)
+  assert.doesNotMatch(toCsv([r()], 'other').split('\n')[0], /라운드/)
+})

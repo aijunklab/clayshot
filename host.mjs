@@ -346,8 +346,8 @@ $('startBtn').addEventListener('click', startGame)
 function startGame() {
   if (game || !session.canStart() || zeroing) return
   const order = session.turnOrder()
-  const per = new Map(order.map((sid) => [sid, { clays: 0, hits: 0, first: 0, res: [], rounds: 0, run: createStageRun(), dirs: evalDirections(settings.shots, Math.random) }]))
-  game = { order, per, idx: -1, active: null, shotsThisClay: 0, voidClay: false, busy: true, lastMiss: null }
+  const per = new Map(order.map((sid) => [sid, { clays: 0, hits: 0, first: 0, res: [], rounds: 0, rh: [], rf: [], run: createStageRun(), dirs: evalDirections(settings.evalClays * settings.evalRounds, Math.random) }]))
+  game = { order, per, idx: -1, active: null, shotsThisClay: 0, voidClay: false, busy: true, lastMiss: null, round: 1, brk: false }
   const [a, ...rest] = modeLabel(settings).split(' ')
   $('pillMode').replaceChildren(a, ...(rest.length ? [Object.assign(document.createElement('span'), { textContent: rest.join(' ') })] : []))
   for (const sid of order) send(sid, { t: 'state', phase: 'wait' })
@@ -358,7 +358,7 @@ function startGame() {
 }
 
 function nextTurn() {
-  if (!game || zeroing || game.busy) return
+  if (!game || zeroing || game.busy || game.brk) return
   if (zeroQueue.length) return pumpZero()
   if (game.turnOpen && session.statusOf(game.active) === 'ready') return beginTurn(game.active)
   if (game.turnOpen) endTurn()
@@ -421,11 +421,13 @@ range.onResolve((r) => {
     const first = r.hit && game.shotsThisClay === 1
     p.clays++; p.res.push(r.hit)
     if (r.hit) { p.hits++; if (first) p.first++ }
+    const ri = game.round - 1
+    p.rh[ri] = (p.rh[ri] ?? 0) + (r.hit ? 1 : 0); p.rf[ri] = (p.rf[ri] ?? 0) + (first ? 1 : 0)
     if (settings.mode === 'stage') {
       const before = p.run.state().stage, st = p.run.shot(r.hit, first)
       if (st.done) session.setDone(sid)
       else if (st.stage > before) setTimeout(() => callout(`${st.stage}단계로`, 'hit', 1500), 1300)
-    } else if (p.clays >= settings.shots) session.setDone(sid)
+    } else if (p.clays >= (settings.mode === 'eval' ? settings.evalClays * game.round : settings.shots)) session.setDone(sid)
     if (r.hit) {
       sound?.smash(r.smoke)
       stage.classList.remove('shake', 'shake-big'); void stage.offsetWidth; stage.classList.add(r.smoke ? 'shake-big' : 'shake')
@@ -452,7 +454,8 @@ function finishZeroRound(sid, ok) {
   nextTurn()
 }
 
-function finishSquad() {
+function finishSquad(early = false) {
+  if (!early && settings.mode === 'eval' && game.round < settings.evalRounds) return roundBreak()
   const at = Date.now(), list = studentsOf(roster, pick.grade, pick.cls), mode = settings.mode
   const rows = game.order.map((sid) => {
     const s = list.find((x) => x.id === sid), p = game.per.get(sid), g = bestGroup.get(sid), st = p.run.state()
@@ -471,6 +474,7 @@ function finishSquad() {
     level: mode === 'practice' ? settings.level : mode,
     clays: mode === 'zero' ? 0 : p.clays, hits: p.hits, first: p.first,
     score: mode === 'stage' ? st.score : p.hits, group: mode === 'zero' ? g : null,
+    rh: mode === 'eval' ? p.rh.map((x) => x ?? 0) : null,
   })))
   const saved = store('records', records)
   for (const r of rows) sendMe(r, mode)
@@ -479,6 +483,29 @@ function finishSquad() {
   game = null; aimOwner = null; pulling = false
   range.setShowAim(false)
   showResult(rows, mode, saved)
+}
+
+// 평가 라운드 하나가 끝남: 이번 라운드 결과만 보여 주고, 교사가 다음 라운드를 연다
+function roundBreak() {
+  const list = studentsOf(roster, pick.grade, pick.cls), ri = game.round - 1, n = settings.evalClays
+  const rows = game.order.map((sid) => {
+    const p = game.per.get(sid), res = p.res.slice(ri * n, ri * n + n), hits = p.rh[ri] ?? 0
+    return { s: list.find((x) => x.id === sid), sid, pad: padOf(sid), p: { res, hits, first: p.rf[ri] ?? 0, clays: res.length }, g: null, st: p.run.state(),
+      rate: res.length ? Math.round((100 * hits) / res.length) : null, shot: res.length > 0, delta: null, newBest: false }
+  })
+  game.brk = true; game.active = null; aimOwner = null
+  range.setShowAim(false)
+  for (const sid of game.order) send(sid, { t: 'state', phase: 'wait' })
+  showResult(rows, 'eval', true, game.round)
+}
+function nextRound() {
+  game.brk = false; game.round++; game.idx = -1; game.busy = true
+  session.again()
+  stage.dataset.s = 'game'
+  callout(`${game.round}라운드`, '', 1400)
+  renderCard()
+  const g = game
+  setTimeout(() => { if (game !== g) return; game.busy = false; nextTurn() }, 1400)
 }
 
 function sendMe(r, mode) {
@@ -494,7 +521,7 @@ function sendMe(r, mode) {
 }
 
 // ---------- 조 결과 ----------
-function showResult(rows, mode, saved) {
+function showResult(rows, mode, saved, round = 0) {
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' })
   const main = (r) => (mode === 'zero' ? r.g : mode === 'stage' ? r.st.score : r.rate)
   const shot = rows.filter((r) => r.shot && main(r) !== null)
@@ -503,9 +530,10 @@ function showResult(rows, mode, saved) {
   const isTop = (r) => r.shot && main(r) !== null && main(r) === topV && (mode === 'zero' || topV > 0)
   const up = rows.reduce((b, r) => (r.delta > 0 && (!b || r.delta > b.delta) ? r : b), null)
   const n = Math.max(10, ...rows.map((r) => r.p.res.length))
-  $('resTitle').textContent = `${session.current()}조 결과`
-  $('resNote').textContent = `${clsLabel}, ${modeLabel(settings)}${mode === 'practice' || mode === 'eval' ? `, 1인당 클레이 ${settings.shots}개` : ''}${saved ? '' : '. 기록 저장에 실패했어요'}`
-  const head = ['사대', '이름', mode === 'zero' ? '영점 3번' : '클레이', mode === 'zero' ? '최고 탄착군' : mode === 'stage' ? '점수' : '명중률', mode === 'stage' ? '도달 단계' : mode === 'zero' ? '' : '첫 발 명중', mode === 'stage' ? '' : mode === 'zero' ? '' : '지난번보다']
+  const rounds = mode === 'eval' && settings.evalRounds > 1
+  $('resTitle').textContent = round ? `${session.current()}조 ${round}라운드 결과` : `${session.current()}조 결과`
+  $('resNote').textContent = `${clsLabel}, ${modeLabel(settings)}${mode === 'practice' ? `, 1인당 클레이 ${settings.shots}개` : ''}${mode === 'eval' ? `, 라운드당 클레이 ${settings.evalClays}개${rounds ? `, ${round || settings.evalRounds}/${settings.evalRounds}라운드${round ? '' : ' 합계'}` : ''}` : ''}${saved ? '' : '. 기록 저장에 실패했어요'}`
+  const head = ['사대', '이름', mode === 'zero' ? '영점 3번' : '클레이', mode === 'zero' ? '최고 탄착군' : mode === 'stage' ? '점수' : '명중률', mode === 'stage' ? '도달 단계' : mode === 'zero' ? '' : '첫 발 명중', mode === 'stage' || mode === 'zero' || round ? '' : '지난번보다']
   $('resHead').replaceChildren(...head.map((t) => el('span', '', t)))
   $('resRows').replaceChildren(...rows.map((r) => {
     const row = el('div', 'rrw'), nm = el('span', 'nm', r.s.name)
@@ -521,17 +549,18 @@ function showResult(rows, mode, saved) {
     const first = el('span', 'first')
     if (mode === 'stage' && r.shot) first.append(el('b', '', String(r.st.stage)), '단계')
     else if (mode !== 'zero' && r.shot) first.append('첫 발 ', el('b', '', String(r.p.first)))
-    const d = mode === 'zero' || mode === 'stage' || !r.shot ? el('span', 'delta') : r.delta === null ? el('span', 'delta new', '첫 기록') : r.delta === 0 ? el('span', 'delta new', '그대로') : el('span', 'delta ' + (r.delta > 0 ? 'up' : 'dn'), `${r.delta > 0 ? '▲' : '▼'} ${Math.abs(r.delta)}%p`)
+    const d = mode === 'zero' || mode === 'stage' || !r.shot || round ? el('span', 'delta') : r.delta === null ? el('span', 'delta new', '첫 기록') : r.delta === 0 ? el('span', 'delta new', '그대로') : el('span', 'delta ' + (r.delta > 0 ? 'up' : 'dn'), `${r.delta > 0 ? '▲' : '▼'} ${Math.abs(r.delta)}%p`)
     row.append(el('span', 'rno', String(r.pad)), nm, strip, pct, first, d)
     return row
   }))
   const many = session.squads().length > 1
   // 한 조뿐인 반은 '같은 조 한 번 더'나 '처음으로'만
-  $('resNext').hidden = !many
-  $('resNext').textContent = `다음: ${session.nextLabel()}조`
+  $('resNext').hidden = !many && !round
+  $('resNext').textContent = round ? `${round + 1}라운드 시작` : `다음: ${session.nextLabel()}조`
+  $('resAgain').hidden = !!round
   stage.dataset.s = 'result'
   callout('')
-  ;(many ? $('resNext') : $('resAgain')).focus()
+  ;(many || round ? $('resNext') : $('resAgain')).focus()
 }
 $('resAgain').addEventListener('click', () => {
   if (game || !session) return
@@ -540,6 +569,7 @@ $('resAgain').addEventListener('click', () => {
   startGame()
 })
 $('resNext').addEventListener('click', () => {
+  if (game?.brk) return nextRound()
   if (game || !session) return
   nextSquad()
   stage.dataset.s = 'lobby'
@@ -551,7 +581,7 @@ $('endBtn').addEventListener('click', () => {
   zeroQueue = []
   if (zeroing) cancelZero()
   range.abort()
-  finishSquad()
+  finishSquad(true)
 })
 
 // ---------- 화면 조각 ----------
