@@ -343,13 +343,18 @@ function renderLobby() {
   $('startBtn').disabled = !!game || !session.canStart() || !!zeroing
   const busy = pads.filter((p) => p.status === 'zeroing').map((p) => p.name)
   $('waitNote').textContent = busy.length ? `${busy.join(', ')} 영점 맞추는 중` : ''
-  $('pads').style.gridTemplateColumns = `repeat(${Math.max(5, pads.length)}, 1fr)`
+  // 사대는 늘 5칸: 조 인원이 적으면 남는 칸은 빈 사대로 흐리게(조가 5명 넘으면 그만큼 늘린다)
+  const slots = Math.max(5, pads.length)
+  $('pads').style.gridTemplateColumns = `repeat(${slots}, 1fr)`
+  const empties = Array.from({ length: slots - pads.length }, (_, i) => Object.assign(document.createElement('div'), { className: 'pad none', innerHTML: `<div class="no">${pads.length + i + 1}</div><div class="nm">빈 사대</div><div class="st2">&nbsp;</div>` }))
   $('pads').replaceChildren(...pads.map((p) => {
     const b = document.createElement('button')
     b.type = 'button'
     b.className = 'pad' + (p.status === 'empty' ? ' off' : ' in') + (p.status === 'zeroing' ? ' busy' : '') + (duel ? ' ' + TINT[p.pad - 1] : '')
     const st = { empty: '안 들어옴', zeroing: zeroing?.sid === p.sid ? '영점사격 중' : '영점 맞추는 중', ready: '영점 준비됨', done: lastResult.get(p.sid) ?? '다 쐈어요' }[p.status]
-    b.append(Object.assign(document.createElement('div'), { className: 'no', textContent: p.pad }), Object.assign(document.createElement('div'), { className: 'nm', textContent: p.name }), Object.assign(document.createElement('div'), { className: 'st2', textContent: st }))
+    const nm = Object.assign(document.createElement('div'), { className: 'nm' })
+    nm.append(Object.assign(document.createElement('span'), { className: 'sno', textContent: p.sno }), p.name)
+    b.append(Object.assign(document.createElement('div'), { className: 'no', textContent: p.pad }), nm, Object.assign(document.createElement('div'), { className: 'st2', textContent: st }))
     if (p.sid) {
       b.title = '눌러서 사대에서 빼기'
       b.addEventListener('click', () => {
@@ -358,7 +363,7 @@ function renderLobby() {
       })
     } else b.disabled = true
     return b
-  }))
+  }), ...empties)
 }
 
 // 폰을 바꿔 들어온 학생: 다른 학생이 이름을 가로채지 않게 교사가 큰 화면에서 허락한다

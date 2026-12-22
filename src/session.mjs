@@ -57,7 +57,7 @@ export function createSession({ students, stations = 5 }) {
       for (const s of members()) if (keep.has(s.id) && status.has(s.id)) status.set(s.id, keep.get(s.id) === 'done' ? 'ready' : keep.get(s.id))
     },
     lineup: () => lineup,
-    pads: () => members().map((s, i) => ({ pad: i + 1, sid: peerBySid.has(s.id) ? s.id : null, name: s.name, status: peerBySid.has(s.id) ? status.get(s.id) ?? 'zeroing' : 'empty' })),
+    pads: () => members().map((s, i) => ({ pad: i + 1, sid: peerBySid.has(s.id) ? s.id : null, name: s.name, sno: `${s.grade}${s.cls}${String(s.no).padStart(2, '0')}`, status: peerBySid.has(s.id) ? status.get(s.id) ?? 'zeroing' : 'empty' })),
     stations: () => stations,
     setZeroing(sid, on) { if (status.has(sid) && status.get(sid) !== 'done') status.set(sid, on ? 'zeroing' : 'ready') },
     setDone(sid) { if (status.has(sid)) status.set(sid, 'done') },
