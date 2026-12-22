@@ -4,6 +4,7 @@ import { clampToScreen } from './aim.mjs'
 
 const CLAY_D = 0.11
 const SHOW_SCALE = 20         // 실제 크기의 20배: 시험판에서 두 번 "훨씬 더 키우자"는 교사 피드백
+const MAX_SHOT_M = 50
 const MIN_PX = 50             // 멀어져도 이보다 작게 그리면 뒷줄에서 찾을 수 없다
 const SLOWMO = { ms: 200, rate: 0.25 }
 
@@ -19,21 +20,23 @@ export function createRange(ctx, cam, assets, opts = {}) {
   const resolve = (r) => { resolved = true; resolveCbs.forEach((cb) => cb(r)) }
 
   function burst(px, py, sizePx, smoke) {
-    const n = smoke ? 140 : 45
+    const n = smoke ? 140 : 90
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, s = (smoke ? 60 : 30) + Math.random() * (smoke ? 220 : 120)
+      const a = Math.random() * Math.PI * 2, s = (smoke ? 60 : 50) + Math.random() * (smoke ? 220 : 200)
       particles.push({ kind: 'dust', x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, r: 1 + Math.random() * sizePx * 0.12, life: 0.9 + Math.random() * 0.8, age: 0 })
     }
     // 터지는 순간의 섬광과 뭉게뭉게 퍼지는 가루 구름: 점만 흩어지면 맞은 맛이 안 난다
-    particles.push({ kind: 'flash', x: px, y: py, vx: 0, vy: 0, r: sizePx * (smoke ? 1.6 : 1.1), life: 0.12, age: 0 })
-    for (let i = 0, m = smoke ? 12 : 6; i < m; i++) {
+    particles.push({ kind: 'flash', x: px, y: py, vx: 0, vy: 0, r: sizePx * (smoke ? 1.8 : 1.5), life: 0.15, age: 0 })
+    // 퍼져 나가는 충격파 고리: '펑'이 눈에 보이게
+    particles.push({ kind: 'wave', x: px, y: py, vx: 0, vy: 0, r: sizePx * 0.5, grow: sizePx * (smoke ? 3.5 : 2.6), life: 0.35, age: 0 })
+    for (let i = 0, m = smoke ? 12 : 9; i < m; i++) {
       const a = Math.random() * Math.PI * 2, s = 15 + Math.random() * 60
       particles.push({ kind: 'puff', x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: sizePx * (0.35 + Math.random() * 0.35), grow: sizePx * (smoke ? 2.6 : 1.6), life: 1.1 + Math.random() * 0.7, age: 0 })
     }
     if (smoke) return
-    for (let i = 0; i < 3; i++) {
-      const a = -Math.PI / 2 + (i - 1) * 0.9 + (Math.random() - 0.5) * 0.4
-      particles.push({ kind: 'shard', x: px, y: py, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, rot: 0, vr: (Math.random() - 0.5) * 14, w: sizePx * 0.55, piece: i, life: 1.6, age: 0 })
+    for (let i = 0; i < 9; i++) {
+      const a = -Math.PI / 2 + (i / 8 - 0.5) * 2.6 + (Math.random() - 0.5) * 0.4, s = 120 + Math.random() * 200
+      particles.push({ kind: 'shard', x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 20, w: sizePx * (0.25 + Math.random() * 0.35), piece: i % 3, life: 1.6, age: 0 })
     }
   }
 
@@ -53,6 +56,8 @@ export function createRange(ctx, cam, assets, opts = {}) {
       if (p) {
         const size = drawnSize(p)
         ctx.save()
+        // 35m부터 흐려진다: 산탄이 성겨지기 시작하는 거리. 흐려지면 곧 사라진다는 신호
+        ctx.globalAlpha = Math.max(0.25, Math.min(1, 1 - (p.depth - 35) / 15 * 0.75))
         ctx.filter = 'drop-shadow(0 0 2px rgba(255,255,255,.95)) drop-shadow(0 0 6px rgba(255,255,255,.55))'
         ctx.drawImage(spriteFor(pos), p.px - size / 2, p.py - size / 2, size, size)
         ctx.restore()
@@ -60,7 +65,10 @@ export function createRange(ctx, cam, assets, opts = {}) {
     }
     for (const q of particles) {
       const fade = Math.max(0, 1 - q.age / q.life)
-      if (q.kind === 'ring') {
+      if (q.kind === 'wave') {
+        ctx.globalAlpha = fade; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6 * fade + 1
+        ctx.beginPath(); ctx.arc(q.x, q.y, q.r + q.grow * Math.sqrt(q.age / q.life), 0, Math.PI * 2); ctx.stroke()
+      } else if (q.kind === 'ring') {
         ctx.globalAlpha = fade; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash?.([6, 6])
         ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash?.([])
       } else if (q.kind === 'flash') {
@@ -115,12 +123,14 @@ export function createRange(ctx, cam, assets, opts = {}) {
       const rate = tMs < slowUntil ? SLOWMO.rate : 1
       if (clay && !resolved) {
         simT += dt * rate
-        if (!clayAt(clay, simT).alive) resolve({ hit: false, smoke: false, missM: Infinity, final: true })
+        const c = clayAt(clay, simT)
+        // 50m를 넘으면 산탄이 닿지 않는다(judgeShot과 같은 거리). 그 자리에서 사라져 '늦었다'를 알려 준다
+        if (!c.alive || Math.hypot(c.pos[0] - cam.pos[0], c.pos[1] - cam.pos[1], c.pos[2] - cam.pos[2]) > MAX_SHOT_M) resolve({ hit: false, smoke: false, missM: Infinity, final: true })
       }
       for (const q of particles) {
         const d = dt * rate
         q.age += d; q.x += q.vx * d; q.y += q.vy * d
-        if (q.kind === 'ring') {} else if (q.kind === 'shard') { q.vy += 380 * d; q.rot += q.vr * d } else if (q.kind === 'puff') { q.vx *= 1 - 2.5 * d; q.vy = q.vy * (1 - 2.5 * d) + 6 * d } else { q.vx *= 1 - 1.5 * d; q.vy = q.vy * (1 - 1.5 * d) + 25 * d }
+        if (q.kind === 'ring' || q.kind === 'wave') {} else if (q.kind === 'shard') { q.vy += 380 * d; q.rot += q.vr * d } else if (q.kind === 'puff') { q.vx *= 1 - 2.5 * d; q.vy = q.vy * (1 - 2.5 * d) + 6 * d } else { q.vx *= 1 - 1.5 * d; q.vy = q.vy * (1 - 1.5 * d) + 25 * d }
       }
       particles = particles.filter((q) => q.age < q.life)
       draw()

@@ -34,6 +34,11 @@ export function createSound() {
       src.connect(f).connect(g).connect(ctx.destination); src.start(t)
     },
     smash(big = false) {
+      // 낮게 울리는 '펑': 높은 깨짐 소리만으론 가볍다
+      const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain()
+      o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.25)
+      g.gain.setValueAtTime(big ? 0.9 : 0.7, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35)
+      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.4)
       burst({ sec: 0.3, filter: 'bandpass', freq: 3200, gain: big ? 1 : 0.7, decay: 0.18 })
       burst({ sec: 1.2, filter: 'lowpass', freq: 500, gain: 0.25, decay: 1.0, delay: 0.25 })   // 멀리서 돌아오는 메아리
     },

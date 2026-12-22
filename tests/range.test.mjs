@@ -134,3 +134,29 @@ test('without lead, a ring touching the drawn clay counts as a hit (what you see
   r.setAim({ u: (p.px + off) / 960 - 1, v: 1 - p.py / 540 })
   assert.equal(r.fire().hit, true)
 })
+
+const distOf = (r) => Math.hypot(...clayAt(r.clay(), r.simTime()).pos.map((x, i) => x - cam.pos[i]))
+const aimAtClay = (r) => { const p = project(cam, clayAt(r.clay(), r.simTime()).pos); r.setAim({ u: p.px / 960 - 1, v: 1 - p.py / 540 }) }
+
+test('clay is gone once it flies past 50 m (out of shot range)', () => {
+  const r = createRange(fakeCtx(), cam, assets, { lead: false })
+  r.launch('center', half, 0)
+  let t = 0
+  while (r.flying() && t < 4000) { t += 50; r.tick(t) }
+  assert.ok(t < 4000, 'resolved before the 4 s life')
+  assert.ok(distOf(r) > 49 && distOf(r) < 53, `gone at ${distOf(r)} m`)
+})
+
+test('a normal hit throws more than a handful of shards', () => {
+  const ctx = fakeCtx()
+  const r = createRange(ctx, cam, assets, { lead: false })
+  r.launch('center', half, 0); r.tick(400)
+  const p = project(cam, clayAt(r.clay(), r.simTime()).pos)
+  const R = Math.max(50, (cam.lensMm / cam.sensorMm) * 1920 * 0.11 * 20 / p.depth) * 0.6
+  r.setAim({ u: (p.px + 0.5 * R) / 960 - 1, v: 1 - p.py / 540 })   // 한가운데는 스모크볼이라 조금 비껴 맞힌다
+  const shot = r.fire()
+  assert.deepEqual([shot.hit, shot.smoke], [true, false])
+  ctx.calls.length = 0; r.tick(450)
+  const pieces = ctx.calls.filter((c) => c[0] === 'drawImage' && c[1] !== assets.bg).length
+  assert.ok(pieces >= 8, `pieces=${pieces}`)
+})

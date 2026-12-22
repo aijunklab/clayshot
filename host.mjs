@@ -95,7 +95,8 @@ function callout(text, kind = '', ms = 0) {
 
 range.onResolve((r) => {
   shotClays++; if (r.hit) { hits++; sound?.smash(r.smoke) }
-  if (r.smoke) { callout('스모크볼!', 'hit big', 1400); $('stage').classList.remove('shake'); void $('stage').offsetWidth; $('stage').classList.add('shake') }
+  if (r.hit) { const st = $('stage'); st.classList.remove('shake', 'shake-big'); void st.offsetWidth; st.classList.add(r.smoke ? 'shake-big' : 'shake') }
+  if (r.smoke) callout('스모크볼!', 'hit big', 1400)
   else if (r.hit) callout('명중!', 'hit', 1200)
   else callout(r.missM < 0.6 ? `아깝다 ${Math.round(r.missM * 100)}cm` : '실중', 'miss', 1200)
   results.push(r.hit)
