@@ -30,7 +30,7 @@ function render() {
 const go = (phase, extra = {}) => { Object.assign(state, { phase }, extra); render() }
 
 const signal = local ? (await import('./src/signal-local.mjs')).createLocalSignal() : (await import('./src/signal-firebase.mjs')).createFirebaseSignal()
-const link = phoneLink({
+const makeLink = () => phoneLink({
   code, peerId, signal,
   onMode: (m) => { $('mode').className = `mode ${m}`; $('mode').textContent = m === 'direct' ? '직접 연결' : '중계 연결' },
   onMessage(raw) {
@@ -48,6 +48,7 @@ const link = phoneLink({
     }
   },
 })
+let link = code ? makeLink() : null
 
 function onOrientation(e) {
   if (e.alpha == null) return
@@ -60,8 +61,18 @@ function onOrientation(e) {
 }
 
 const keepAwake = () => navigator.wakeLock?.request('screen').catch(() => {})
-// 화면이 꺼졌다 켜지면 화면 켜짐 유지가 풀린다
-document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && keepAwake())
+// 화면이 꺼졌다 켜지면: 직접 연결은 끊긴 줄 모른 채 반쯤 죽어 있고(알아채기까지 최대 30초),
+// 주머니에 넣었다 빼면 방향도 틀어진다. 연결을 새로 맺고 영점부터 다시 잡는다
+let wasHidden = false
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { wasHidden = true; return }
+  keepAwake()
+  if (!wasHidden || !link) return
+  wasHidden = false
+  link.close(); link = makeLink()
+  clearTimeout(resultTimer)
+  if (center) { center = null; gesture.reset(); go('calib') }
+})
 
 async function turnOnSensor() {
   sound = createSound(); sound.unlock()

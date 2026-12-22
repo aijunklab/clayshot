@@ -88,3 +88,13 @@ test('rejoining phone does not replay old relay messages', async () => {
   await tick(); await tick(); clock.fire(); await tick()
   assert.deepEqual(got, [])
 })
+
+test('control messages sent before the link is up are delivered once it is', async () => {
+  const signal = createFakeSignal(), clock = manualTimer()
+  const got = []
+  hostLink({ code: '123456', signal, rtc: deadRtc, onPeer() {}, onMessage: (id, m) => got.push(m) })
+  const phone = phoneLink({ code: '123456', peerId: 'p1', signal, rtc: deadRtc, onMessage() {}, onMode() {}, setTimer: clock.setTimer })
+  phone.send({ t: 'calib' }); phone.send({ t: 'ready' }); phone.send({ t: 'aim', yaw: 0, pitch: 0 })
+  await tick(); await tick(); clock.fire(); await tick()
+  assert.deepEqual(got, [{ t: 'calib' }, { t: 'ready' }])   // 지난 조준값은 의미 없어 버린다
+})

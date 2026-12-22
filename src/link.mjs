@@ -22,7 +22,9 @@ export function phoneLink({ code, peerId, signal, rtc = rtcFactory, onMessage, o
   const offs = []
   const pc = rtc()
   const ch = channelsOf(pc)
-  const setMode = (m) => { if (mode !== m) { mode = m; onMode(m) } }
+  // 연결이 잡히기 전에 누른 버튼(영점·콜·발사)은 버리지 않고 연결되는 순간 보낸다
+  const pending = []
+  const setMode = (m) => { if (mode !== m) { mode = m; onMode(m); pending.splice(0).forEach((msg) => api.send(msg)) } }
   let relayOn = false
   const useRelay = () => {
     if (!relayOn) { relayOn = true; const seen = new Set(); offs.push(signal.watch(`${relay}/down`, (l) => newItems(seen, l, onMessage))) }
@@ -49,8 +51,9 @@ export function phoneLink({ code, peerId, signal, rtc = rtcFactory, onMessage, o
 
   setTimer(() => { if (mode !== 'direct') useRelay() }, timeoutMs)
 
-  return {
+  const api = {
     send(msg) {
+      if (!mode) { if (msg.t !== 'aim') pending.push(msg); return }
       if (mode === 'direct') {
         const c = msg.t === 'aim' ? ch.aim : ch.ctl
         if (c.readyState === 'open') c.send(JSON.stringify(msg))
@@ -62,6 +65,7 @@ export function phoneLink({ code, peerId, signal, rtc = rtcFactory, onMessage, o
     mode: () => mode,
     close() { offs.forEach((f) => f()); pc.close() },
   }
+  return api
 }
 
 export function hostLink({ code, signal, rtc = rtcFactory, onPeer, onMessage }) {
