@@ -24,6 +24,15 @@
   @keyframes pop { 40% { transform: scale(1.5); } }
   .total { font-size: calc(var(--u) * 4); line-height: 1; } .total small { font-size: .4em; color: var(--sub); font-weight: 500; }
 
+  .callout { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-size: calc(var(--u) * 7); font-weight: 800; letter-spacing: -0.03em; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,.35); pointer-events: none; }
+  .callout.show { animation: callout .5s cubic-bezier(.2,1.6,.4,1) both; }
+  .callout.pull { font-size: calc(var(--u) * 5); opacity: .92; }
+  .callout.hit { color: var(--clay); text-shadow: 0 0 2px #fff, 0 2px 24px rgba(0,0,0,.35); }
+  .callout.big { font-size: calc(var(--u) * 10); }
+  .callout.miss { font-size: calc(var(--u) * 4.5); }
+  @keyframes callout { from { transform: scale(.6); opacity: 0; } }
+  .stage.shake { animation: shake .35s ease-out; }
+  @keyframes shake { 20% { transform: translate(-8px, 4px); } 40% { transform: translate(7px, -5px); } 60% { transform: translate(-4px, 3px); } 80% { transform: translate(2px, -1px); } }
   .lobby { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(255,255,255,.55); backdrop-filter: blur(6px); }
   .card { display: grid; grid-template-columns: auto 1fr; gap: calc(var(--u) * 3); align-items: center; padding: calc(var(--u) * 3); border-radius: calc(var(--u) * 1.2); background: #fff; box-shadow: 0 1px 0 var(--line), 0 20px 60px rgba(0,0,0,.12); max-width: calc(var(--u) * 70); }
   .qr { width: calc(var(--u) * 20); }
@@ -37,7 +46,7 @@
 </style>
 </head>
 <body>
-<div class="stage">
+<div class="stage" id="stage">
   <canvas id="cv" width="1920" height="1080"></canvas>
   <div class="tag">시험판<span>3번 사대</span></div>
   <dl class="meter" id="meter">
@@ -45,6 +54,7 @@
     <dt>왕복 지연</dt><dd id="mRtt">-</dd>
     <dt>마지막 빗나감</dt><dd id="mMiss">-</dd>
   </dl>
+  <div class="callout" id="callout" hidden></div>
   <div class="score">
     <div class="who" id="who">사수 기다리는 중</div>
     <div class="dots" id="dots"></div>
@@ -62,6 +72,7 @@
           <label for="sD">사로 거리 (m)</label><input id="sD" type="number" step="0.5" min="1" max="20">
           <label for="sP">판정 원 배율</label><input id="sP" type="number" step="0.1" min="0.5" max="2">
           <label for="sS">클레이 속도 (m/s)</label><input id="sS" type="number" step="1" min="20" max="35">
+          <label for="sQ">풀 신호 뒤 대기 (초)</label><input id="sQ" type="number" step="0.1" min="0" max="3">
           <label for="sL">리드 (앞을 쏴야 맞음)</label><input id="sL" type="checkbox">
         </div>
         <button class="btn" id="start" type="button">전체 화면으로 시작</button>

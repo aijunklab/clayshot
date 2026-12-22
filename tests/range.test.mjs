@@ -70,7 +70,7 @@ test('clay is drawn at least as big as the approved mockup (about 3% of width up
   r.launch('center', half, 0)
   r.tick(200)
   const clayDraw = ctx.calls.find((c) => c[0] === 'drawImage' && ['low', 'mid', 'high'].includes(c[1].name))
-  assert.ok(clayDraw[4] >= 50, `size=${clayDraw[4]}`)
+  assert.ok(clayDraw[4] >= 80, `size=${clayDraw[4]}`)
 })
 
 test('a hit leaves visible dust and shards on the next frames', () => {
@@ -109,4 +109,17 @@ test('a second launch while a clay is flying is ignored', () => {
   r.launch('left', half, 300)
   assert.equal(r.clay(), first)
   assert.equal(r.fire().final, true)   // 두 번째 발이 그대로 마지막 발
+})
+
+test('every shot leaves a pellet ring sized like the real pattern', () => {
+  const ctx = fakeCtx()
+  const r = createRange(ctx, cam, assets, { lead: false, patternScale: 1 })
+  r.launch('center', half, 0)
+  r.tick(400); r.setAim({ u: -0.9, v: -0.9 })
+  const shot = r.fire()
+  ctx.calls.length = 0
+  r.tick(450)
+  const f = (cam.lensMm / cam.sensorMm) * 1920
+  const want = (f * shot.patternR) / shot.dist
+  assert.ok(ctx.calls.some((c) => c[0] === 'arc' && Math.abs(c[3] - want) < 1), `want ${want}`)
 })

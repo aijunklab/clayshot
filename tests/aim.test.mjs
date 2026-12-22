@@ -49,3 +49,22 @@ test('pitch past 90 degrees stays at the top edge instead of wrapping', () => {
   assert.ok(anglesToScreen({ yaw: 0, pitch: 95 * Math.PI / 180 }, geo).v > 1)
   assert.ok(anglesToScreen({ yaw: -100 * Math.PI / 180, pitch: 0 }, geo).u < -1)
 })
+
+import { createAimFilter } from '../src/aim.mjs'
+test('aim filter calms hand tremor when holding still', () => {
+  const f = createAimFilter()
+  let maxOut = 0
+  for (let i = 0; i < 120; i++) {
+    const jitter = (i % 2 ? 1 : -1) * 0.01
+    const o = f.feed({ yaw: jitter, pitch: 0 }, i * 33)
+    if (i > 30) maxOut = Math.max(maxOut, Math.abs(o.yaw))
+  }
+  assert.ok(maxOut < 0.004, `max=${maxOut}`)
+})
+test('aim filter still follows a fast swing quickly', () => {
+  const f = createAimFilter()
+  f.feed({ yaw: 0, pitch: 0 }, 0)
+  let o, t = 0
+  for (let i = 1; i <= 8; i++) o = f.feed({ yaw: Math.min(0.5, i * 0.1), pitch: 0 }, (t = i * 33))
+  assert.ok(o.yaw > 0.4, `yaw=${o.yaw} at ${t}ms`)
+})

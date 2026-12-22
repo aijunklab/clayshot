@@ -3,8 +3,8 @@ import { clayAt, project, rayFromScreen, judgeShot, launchClay } from './trap.mj
 import { clampToScreen } from './aim.mjs'
 
 const CLAY_D = 0.11
-const SHOW_SCALE = 7          // 교사가 승인한 시안 크기(가까이서 화면 폭 약 3%)에 맞춘 배율. 판정과는 무관
-const MIN_PX = 30             // 멀어져도 이보다 작게 그리면 뒷줄에서 찾을 수 없다
+const SHOW_SCALE = 12         // 실제 크기의 12배: 시험판에서 "훨씬 커도 된다"는 교사 피드백. 판정과는 무관
+const MIN_PX = 50             // 멀어져도 이보다 작게 그리면 뒷줄에서 찾을 수 없다
 const SLOWMO = { ms: 200, rate: 0.25 }
 
 export function createRange(ctx, cam, assets, opts = {}) {
@@ -58,7 +58,10 @@ export function createRange(ctx, cam, assets, opts = {}) {
     }
     for (const q of particles) {
       const fade = Math.max(0, 1 - q.age / q.life)
-      if (q.kind === 'flash') {
+      if (q.kind === 'ring') {
+        ctx.globalAlpha = fade; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash?.([6, 6])
+        ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash?.([])
+      } else if (q.kind === 'flash') {
         const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r)
         g.addColorStop(0, `rgba(255,255,240,${fade})`); g.addColorStop(0.5, `rgba(255,170,90,${fade * 0.7})`); g.addColorStop(1, 'rgba(255,150,60,0)')
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fill()
@@ -115,7 +118,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
       for (const q of particles) {
         const d = dt * rate
         q.age += d; q.x += q.vx * d; q.y += q.vy * d
-        if (q.kind === 'shard') { q.vy += 380 * d; q.rot += q.vr * d } else if (q.kind === 'puff') { q.vx *= 1 - 2.5 * d; q.vy = q.vy * (1 - 2.5 * d) + 6 * d } else { q.vx *= 1 - 1.5 * d; q.vy = q.vy * (1 - 1.5 * d) + 25 * d }
+        if (q.kind === 'ring') {} else if (q.kind === 'shard') { q.vy += 380 * d; q.rot += q.vr * d } else if (q.kind === 'puff') { q.vx *= 1 - 2.5 * d; q.vy = q.vy * (1 - 2.5 * d) + 6 * d } else { q.vx *= 1 - 1.5 * d; q.vy = q.vy * (1 - 1.5 * d) + 25 * d }
       }
       particles = particles.filter((q) => q.age < q.life)
       draw()
@@ -126,6 +129,8 @@ export function createRange(ctx, cam, assets, opts = {}) {
       shots++
       const r = judgeShot({ clay, tSec: simT, ray: rayFromScreen(cam, aim.u, aim.v), patternScale: options.patternScale, lead: options.lead })
       const out = { ...r, final: r.hit || shots >= 2 }
+      // 산탄이 퍼진 원을 잠깐 남긴다: 얼마나 빗나갔는지, 리드가 무엇인지 눈으로 보이게
+      if (r.patternR > 0) { const a = aimPxOf(); particles.push({ kind: 'ring', x: a.px, y: a.py, vx: 0, vy: 0, r: (f * r.patternR) / r.dist, life: 0.7, age: 0 }) }
       if (r.hit) {
         const p = project(cam, clayAt(clay, simT).pos)
         if (p) burst(p.px, p.py, (f * CLAY_D * SHOW_SCALE) / p.depth, r.smoke)

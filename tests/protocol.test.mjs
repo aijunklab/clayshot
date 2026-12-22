@@ -22,3 +22,4 @@ test('accepts state with known phase only', () => {
   assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'flying' }), { t: 'state', phase: 'flying' })
   assert.equal(sanitizeMessage({ t: 'state', phase: 'party' }), null)
 })
+test('accepts pull state', () => assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'pull' }), { t: 'state', phase: 'pull' }))

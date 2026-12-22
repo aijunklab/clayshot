@@ -70,12 +70,12 @@ export function judgeShot({ clay, tSec, ray, patternScale = 1, lead = true }) {
   const now = clayAt(clay, tSec)
   const d = len(sub(now.pos, ray.origin))
   const target = lead ? clayAt(clay, tSec + d / PELLET) : now
-  if (!target.alive) return { hit: false, smoke: false, missM: Infinity }
+  if (!target.alive) return { hit: false, smoke: false, missM: Infinity, patternR: 0, dist: d }
   const rel = sub(target.pos, ray.origin)
   const along = dot(rel, ray.dir)
   const m = along > 0 ? len(sub(rel, mul(ray.dir, along))) : Infinity
   let r = 0.0125 * d * patternScale
   if (d > 35) r *= Math.max(0, 1 - (d - 35) / 15)   // 멀어지면 산탄이 성겨져 실제로 맞는 원이 줄어든다
   const hit = r > 0 && m <= r + CLAY_R
-  return { hit, smoke: hit && m <= 0.2 * r, missM: hit ? 0 : Math.max(0, m - r - CLAY_R) }
+  return { hit, smoke: hit && m <= 0.2 * r, missM: hit ? 0 : Math.max(0, m - r - CLAY_R), patternR: r, dist: d }
 }

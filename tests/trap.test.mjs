@@ -80,3 +80,9 @@ test('beyond 50m nothing hits', () => {
   const r = judgeShot({ clay: far, tSec: 0.1, ray: aimAt(clayAt(far, 0.1).pos), lead: false })
   assert.equal(r.hit, false)
 })
+test('judgeShot reports pattern radius and distance for the on-screen ring', () => {
+  const now = clayAt(crossing, 0.33).pos
+  const r = judgeShot({ clay: crossing, tSec: 0.33, ray: aimAt(now), lead: false, patternScale: 1.5 })
+  assert.ok(Math.abs(r.dist - Math.hypot(...sub(now, cam3.pos))) < 1e-9)
+  assert.ok(Math.abs(r.patternR - 0.0125 * r.dist * 1.5) < 1e-9)
+})

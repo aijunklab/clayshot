@@ -14,3 +14,4 @@ test('result smoke shows 스모크볼', () => assert.equal(phoneView({ phase: 'r
 test('result hit shows 명중', () => assert.equal(phoneView({ phase: 'result', result: { hit: true, smoke: false } }).title, '명중'))
 test('result miss shows 실중', () => assert.equal(phoneView({ phase: 'result', result: { hit: false, smoke: false } }).title, '실중'))
 test('aim offers button call as fallback', () => assert.equal(phoneView({ phase: 'aim' }).button, '버튼으로 부르기'))
+test('pull shows 풀', () => assert.equal(phoneView({ phase: 'pull' }).title, '풀!'))

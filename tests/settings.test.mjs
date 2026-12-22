@@ -10,9 +10,16 @@ test('values are clamped to their ranges', () => {
   const s = sanitizeSettings({ widthM: 50, distanceM: 0.2, patternScale: 9, speed: 5 })
   assert.deepEqual([s.widthM, s.distanceM, s.patternScale, s.speed], [10, 1, 2, 20])
 })
-test('lead must be boolean', () => assert.equal(sanitizeSettings({ lead: 'no' }).lead, true))
+test('lead must be boolean', () => assert.equal(sanitizeSettings({ lead: 'no' }).lead, DEFAULT_SETTINGS.lead))
 test('garbage input gives defaults', () => assert.deepEqual(sanitizeSettings('x'), DEFAULT_SETTINGS))
 test('parseSettings survives corrupt JSON', async () => {
   const { parseSettings } = await import('../src/settings.mjs')
   assert.deepEqual(parseSettings('{oops'), DEFAULT_SETTINGS)
+})
+test('practice defaults are beginner friendly', () => {
+  assert.deepEqual({ ...DEFAULT_SETTINGS }, { widthM: 1.4, distanceM: 3.5, patternScale: 1.5, speed: 25, lead: false, pullDelay: 1.15 })
+})
+test('pull delay is clamped to 0..3 seconds', () => {
+  assert.equal(sanitizeSettings({ pullDelay: 9 }).pullDelay, 3)
+  assert.equal(sanitizeSettings({ pullDelay: 0 }).pullDelay, 0)
 })

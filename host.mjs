@@ -1,5 +1,5 @@
 import qrcode from 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm'
-import { screenGeometry, anglesToScreen } from './src/aim.mjs'
+import { screenGeometry, anglesToScreen, createAimFilter } from './src/aim.mjs'
 import { createRange } from './src/range.mjs'
 import { hostLink } from './src/link.mjs'
 import { sanitizeMessage } from './src/protocol.mjs'
@@ -9,7 +9,7 @@ import { parseSettings, sanitizeSettings } from './src/settings.mjs'
 const $ = (id) => document.getElementById(id)
 const local = new URLSearchParams(location.search).has('local')
 const code = String(Math.floor(100000 + Math.random() * 900000))
-const SETTINGS = 'clayshot-settings'
+const SETTINGS = 'clayshot-settings-v2'   // v2: 기본 난이도를 낮춰서, 예전에 저장된 어려운 값을 쓰지 않게
 let settings = parseSettings(localStorage.getItem(SETTINGS))
 
 const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src })
@@ -20,7 +20,7 @@ if (local) window.__range = range   // 개발용: 자동 점검 스크립트가 
 let sound = null
 
 // 설정
-const fields = { sW: 'widthM', sD: 'distanceM', sP: 'patternScale', sS: 'speed', sL: 'lead' }
+const fields = { sW: 'widthM', sD: 'distanceM', sP: 'patternScale', sS: 'speed', sQ: 'pullDelay', sL: 'lead' }
 for (const [id, key] of Object.entries(fields)) {
   const el = $(id)
   if (el.type === 'checkbox') el.checked = settings[key]; else el.value = settings[key]
@@ -48,6 +48,8 @@ $('start').addEventListener('click', () => {
 
 const signal = local ? (await import('./src/signal-local.mjs')).createLocalSignal() : (await import('./src/signal-firebase.mjs')).createFirebaseSignal()
 
+const aimFilter = createAimFilter()
+let pulling = false
 let shooter = null, pingId = 0, pingSent = new Map(), rtts = [], hits = 0, shotClays = 0, results = []
 const link = hostLink({
   code, signal,
@@ -55,14 +57,21 @@ const link = hostLink({
   onMessage(id, raw) {
     const m = sanitizeMessage(raw)
     if (!m || id !== shooter) return
-    if (m.t === 'aim') { const p = anglesToScreen(m, geo); range.setAim(p) }
-    else if (m.t === 'ready' && !range.flying()) {
-      // 실제 트랩은 콜 직후 기계가 바로 던진다: 사람이 타이밍을 외우지 못하게 0~0.3초만 흔든다
+    if (m.t === 'aim') range.setAim(anglesToScreen(aimFilter.feed(m, performance.now()), geo))
+    else if (m.t === 'calib') aimFilter.reset()
+    else if (m.t === 'ready' && !range.flying() && !pulling) {
+      // 배우는 단계라 견착 뒤 준비할 틈을 준다. 대기 시간을 ±0.35초 흔들어 타이밍을 외워 미리 쏘지 못하게
+      pulling = true
+      callout('풀!', 'pull'); sound?.pull()
+      link.send(shooter, { t: 'state', phase: 'pull' })
+      const wait = Math.max(0, settings.pullDelay + (Math.random() - 0.5) * 0.7)
       setTimeout(() => {
+        pulling = false
         if (range.flying()) return
         range.launch(['left', 'center', 'right'][Math.floor(Math.random() * 3)], Math.random, performance.now())
+        sound?.toss(); callout('')
         link.send(shooter, { t: 'state', phase: 'flying' })
-      }, Math.random() * 300)
+      }, wait * 1000)
     } else if (m.t === 'fire') {
       const r = range.fire()
       if (r && !r.hit) $('mMiss').textContent = Number.isFinite(r.missM) ? `${r.missM.toFixed(2)} m` : '사거리 밖'
@@ -74,8 +83,21 @@ const link = hostLink({
   },
 })
 
+// 큰 화면 가운데 큰 글씨: 풀! / 명중! / 스모크볼! / 아깝다
+let calloutTimer = 0
+function callout(text, kind = '', ms = 0) {
+  const el = $('callout')
+  el.textContent = text; el.className = 'callout ' + kind; el.hidden = !text
+  void el.offsetWidth; el.classList.add('show')
+  clearTimeout(calloutTimer)
+  if (ms) calloutTimer = setTimeout(() => (el.hidden = true), ms)
+}
+
 range.onResolve((r) => {
   shotClays++; if (r.hit) { hits++; sound?.smash(r.smoke) }
+  if (r.smoke) { callout('스모크볼!', 'hit big', 1400); $('stage').classList.remove('shake'); void $('stage').offsetWidth; $('stage').classList.add('shake') }
+  else if (r.hit) callout('명중!', 'hit', 1200)
+  else callout(r.missM < 0.6 ? `아깝다 ${Math.round(r.missM * 100)}cm` : '실중', 'miss', 1200)
   results.push(r.hit)
   $('dots').innerHTML = results.slice(-10).map((h) => `<i class="${h ? 'hit' : 'miss'}"></i>`).join('')
   $('total').innerHTML = `${hits}<small> / ${shotClays}</small>`

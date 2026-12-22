@@ -35,3 +35,26 @@ export function clampToScreen({ u, v }) {
   const c = (n) => Math.max(-1, Math.min(1, n))
   return { u: c(u), v: c(v) }
 }
+
+// 손떨림 보정 (One Euro 필터): 가만히 겨눌 땐 강하게 눌러 주고, 크게 휘두를 땐 거의 바로 따라간다
+export function createAimFilter({ minCutoff = 1.0, beta = 2.0, dCutoff = 1.0 } = {}) {
+  const alpha = (cutoff, dt) => 1 / (1 + 1 / (2 * Math.PI * cutoff * dt))
+  const axis = () => {
+    let x = null, dx = 0
+    return (v, dt) => {
+      if (x === null || dt <= 0) { x = v; return x }
+      dx += alpha(dCutoff, dt) * ((v - x) / dt - dx)
+      x += alpha(minCutoff + beta * Math.abs(dx), dt) * (v - x)
+      return x
+    }
+  }
+  let yaw = axis(), pitch = axis(), last = null
+  return {
+    feed(a, tMs) {
+      const dt = last === null ? 0 : (tMs - last) / 1000
+      last = tMs
+      return { yaw: yaw(a.yaw, dt), pitch: pitch(a.pitch, dt) }
+    },
+    reset() { yaw = axis(); pitch = axis(); last = null },
+  }
+}

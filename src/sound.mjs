@@ -19,6 +19,20 @@ export function createSound() {
       burst({ sec: 0.6, filter: 'lowpass', freq: 900, gain: 1.4, decay: 0.45 })
       burst({ sec: 0.1, filter: 'highpass', freq: 2500, gain: 0.6, decay: 0.06 })
     },
+    // 트랩 기계가 장전되는 철컥 소리 (풀! 신호)
+    pull() {
+      burst({ sec: 0.05, filter: 'highpass', freq: 1800, gain: 0.8, decay: 0.04 })
+      burst({ sec: 0.05, filter: 'bandpass', freq: 900, gain: 0.6, decay: 0.05, delay: 0.07 })
+    },
+    // 클레이가 던져지는 휙 소리
+    toss() {
+      const t = ctx.currentTime
+      const src = ctx.createBufferSource(); src.buffer = noise(0.4)
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2
+      f.frequency.setValueAtTime(600, t); f.frequency.exponentialRampToValueAtTime(2400, t + 0.3)
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35)
+      src.connect(f).connect(g).connect(ctx.destination); src.start(t)
+    },
     smash(big = false) {
       burst({ sec: 0.3, filter: 'bandpass', freq: 3200, gain: big ? 1 : 0.7, decay: 0.18 })
       burst({ sec: 1.2, filter: 'lowpass', freq: 500, gain: 0.25, decay: 1.0, delay: 0.25 })   // 멀리서 돌아오는 메아리
