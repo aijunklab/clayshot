@@ -27,9 +27,11 @@ test('평가 난이도는 보통과 어려움 사이', () => {
 test('스테이지: 5개 중 3개 맞히면 다음 단계, 1발째 명중은 보너스, 못 넘으면 끝', () => {
   const run = createStageRun()
   ;[true, true, true, false, false].forEach((h, i) => run.shot(h, i === 0))
-  assert.deepEqual(run.state(), { stage: 2, score: 4, done: false })
+  // 첫 발 20×1 + 두 번째 발 10×1 두 개 + 1단계 통과 보너스 50×1
+  assert.deepEqual(run.state(), { stage: 2, score: 90, done: false })
   ;[false, false, false, true, true].forEach((h) => run.shot(h, false))
-  assert.deepEqual(run.state(), { stage: 2, score: 6, done: true })
+  // 2단계 두 번째 발 10×2 두 개, 통과 못 해 보너스 없음
+  assert.deepEqual(run.state(), { stage: 2, score: 130, done: true })
 })
 
 test('스테이지는 최대 단계를 넘기면 끝', () => {
@@ -43,7 +45,9 @@ test('단계마다 눈에 띄게 어려워진다: 1단계는 연습 쉬움, 6단
   const e = LEVELS.easy
   assert.deepEqual([stageParams(1).speed, stageParams(1).patternScale, stageParams(1).hitBox, stageParams(1).lead], [e.speed, e.patternScale, e.hitBox, false])
   for (let n = 2; n <= 5; n++) assert.ok(stageParams(n).hitBox < stageParams(n - 1).hitBox && stageParams(n).speed > stageParams(n - 1).speed, `${n}단계`)
-  assert.equal(stageParams(5).hitBox, 0)
+  const n = LEVELS.normal
+  assert.deepEqual([stageParams(4).speed, stageParams(4).patternScale, stageParams(4).hitBox], [n.speed, n.patternScale, n.hitBox])
+  assert.equal(stageParams(6).hitBox, 0)
   assert.equal(stageParams(5).lead, false); assert.equal(stageParams(6).lead, true)
   for (let n = 7; n <= 10; n++) assert.ok(stageParams(n).speed > stageParams(n - 1).speed && stageParams(n).patternScale < stageParams(n - 1).patternScale, `${n}단계`)
   assert.deepEqual(stageParams(99), stageParams(10))
@@ -59,4 +63,11 @@ test('8단계부터는 5개 중 4개를 맞혀야 통과, 진행 상황을 알�
   ;[false, false].forEach((h) => run.shot(h, false))
   assert.equal(run.state().done, true)
   assert.equal(run.state().stage, 8)
+})
+
+test('10단계를 통과하면 그 단계 보너스까지 받고 끝', () => {
+  const run = createStageRun()
+  for (let i = 0; i < 10 * STAGE.clays; i++) run.shot(true, true)
+  // 단계 s마다 첫 발 5개 20s×5 + 보너스 50s = 150s, s=1..10 합 55
+  assert.deepEqual(run.state(), { stage: 10, score: 150 * 55, done: true })
 })

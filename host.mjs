@@ -8,7 +8,7 @@ import { parseSettings, sanitizeSettings, LEVELS } from './src/settings.mjs'
 import { fitZero, applyZero, zeroTargets, onScreenCm } from './src/zero.mjs'
 import { sanitizeRoster, classesOf, studentsOf } from './src/roster.mjs'
 import { sanitizeRecords, addRecords } from './src/records.mjs'
-import { modeLabel, stageParams, stagePass, createStageRun, evalDirections, EVAL_LEVEL, STAGE } from './src/modes.mjs'
+import { modeLabel, stageParams, stagePass, stageBonus, createStageRun, evalDirections, EVAL_LEVEL, STAGE } from './src/modes.mjs'
 import { createSession } from './src/session.mjs'
 import { openPanel, closePanel } from './src/host-panels.mjs'
 import { growthOf, prevDayRate } from './src/growth.mjs'
@@ -426,7 +426,7 @@ range.onResolve((r) => {
   if (game.voidClay) {
     callout('연결이 끊겨 이 클레이는 무효예요', '', 1800)
   } else {
-    const first = r.hit && game.shotsThisClay === 1
+    const first = r.hit && game.shotsThisClay === 1, scoreBefore = p.run.state().score
     p.clays++; p.res.push(r.hit)
     if (r.hit) { p.hits++; if (first) p.first++ }
     const ri = game.round - 1
@@ -445,7 +445,9 @@ range.onResolve((r) => {
     if (r.hit) {
       sound?.smash(r.smoke)
       stage.classList.remove('shake', 'shake-big'); void stage.offsetWidth; stage.classList.add(r.smoke ? 'shake-big' : 'shake')
-      callout(r.smoke ? '스모크볼' : '명중', 'hit', 1300)
+      // 스테이지는 얻은 점수를 같이(통과 보너스는 띠에서 따로)
+      const gain = settings.mode === 'stage' ? p.run.state().score - scoreBefore - (lvBanner?.up || lvBanner?.all ? stageBonus(lvBanner.n) : 0) : 0
+      callout(`${r.smoke ? '스모크볼' : '명중'}${gain ? ` +${gain}` : ''}`, 'hit', 1300)
     } else if (settings.mode === 'practice' && Number.isFinite(game.lastMiss) && game.lastMiss < 0.6) callout(`아깝다, ${Math.round(game.lastMiss * 100)}cm`, '', 1300)
     else callout('실중', '', 1300)
     send(sid, { t: 'result', seq: (p.clays + p.rounds) % 10000, hit: r.hit, smoke: r.smoke })
@@ -610,7 +612,7 @@ function banner(b) {
   const hits = b.res.filter(Boolean).length
   $('bnTitle').textContent = t
   $('bnNext').textContent = next
-  $('bnSub').textContent = b.up ? `5개 중 ${hits}개 명중. 다음은 더 빠르고 더 빡빡해요` : b.all ? '마지막 단계까지 다 깼어요' : `5개 중 ${hits}개 명중, ${b.need}개가 필요했어요`
+  $('bnSub').textContent = b.up ? `5개 중 ${hits}개 명중, 통과 보너스 +${stageBonus(b.n)}. 다음은 더 빠르고 빡빡해요` : b.all ? `마지막 단계까지 다 깼어요. 보너스 +${stageBonus(b.n)}` : `5개 중 ${hits}개 명중, ${b.need}개가 필요했어요`
   $('bnDots').replaceChildren(...b.res.map((h, i) => Object.assign(document.createElement('i'), { className: h ? 'o' : 'x', style: `animation-delay:${0.35 + i * 0.12}s` })))
   const el = $('banner')
   el.className = 'banner ' + (b.up || b.all ? 'up' : 'down')
