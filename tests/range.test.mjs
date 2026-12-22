@@ -232,3 +232,15 @@ test('steerAim은 새 값으로 바로 뛰지 않고 몇 장면에 걸쳐 따라
   for (let t = 32; t <= 400; t += 16) r.tick(t)
   assert.ok(Math.abs(r.aimPx().px - 1440) < 2, '0.4초 안에 따라붙는다')
 })
+
+test('abort는 날던 클레이를 판정 없이 치운다', () => {
+  const r = createRange(fakeCtx(), cam, assets)
+  let called = 0
+  r.onResolve(() => called++)
+  r.launch('center', half, 0); r.tick(0); r.tick(100)
+  assert.equal(r.flying(), true)
+  r.abort()
+  assert.equal(r.flying(), false)
+  for (let t = 200; t < 6000; t += 100) r.tick(t)
+  assert.equal(called, 0)
+})

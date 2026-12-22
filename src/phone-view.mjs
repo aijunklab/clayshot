@@ -15,6 +15,7 @@ export function phoneView({ phase, shotsLeft = 2, result, seat } = {}) {
       const title = result?.hit ? (result.smoke ? '스모크볼' : '명중') : '실중'
       return { title, body: result?.hit ? '다음 클레이를 준비하세요.' : '클레이가 그대로 날아갔어요.' }
     }
+    case 'me': return { title: '', body: '' }
     default: return { title: '연결 중', body: '큰 화면과 연결하고 있어요.' }
   }
 }

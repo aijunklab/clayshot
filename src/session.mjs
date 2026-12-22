@@ -45,6 +45,7 @@ export function createSession({ students, stations = 5 }) {
     stations: () => stations,
     setZeroing(sid, on) { if (status.has(sid) && status.get(sid) !== 'done') status.set(sid, on ? 'zeroing' : 'ready') },
     setDone(sid) { if (status.has(sid)) status.set(sid, 'done') },
+    again() { for (const [sid, v] of status) if (v === 'done') status.set(sid, 'ready') },
     statusOf: (sid) => status.get(sid) ?? null,
     canStart() { const v = [...status.values()]; return !v.includes('zeroing') && v.includes('ready') },
     turnOrder: () => members().filter((s) => status.get(s.id) === 'ready').map((s) => s.id),

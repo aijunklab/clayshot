@@ -44,3 +44,13 @@ test('이름 고르기와 자리 메시지', () => {
   assert.equal(sanitizeMessage({ ...seat, note: 'x'.repeat(41) }), null)
   assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'wait' }), { t: 'state', phase: 'wait' })
 })
+
+test('me: 내 기록은 정해진 모양의 글자·숫자만 통과', () => {
+  const ok = { t: 'me', head: '김서준, 오늘 연습 보통', big: '70%', sub: '10개 중 7개 명중', days: [{ d: '12.1', r: 40, l: '보통' }], bests: [{ k: '최고 명중률', v: '80%', d: '12.15' }] }
+  assert.deepEqual(sanitizeMessage(ok), ok)
+  assert.equal(sanitizeMessage({ ...ok, days: [{ d: '<svg>', r: 40, l: '보통' }] }), null)
+  assert.equal(sanitizeMessage({ ...ok, days: [{ d: '12.1', r: 140, l: '보통' }] }), null)
+  assert.equal(sanitizeMessage({ ...ok, days: [{ d: '12.1', r: 40, l: '"onload' }] }), null)
+  assert.equal(sanitizeMessage({ ...ok, days: Array(21).fill(ok.days[0]) }), null)
+  assert.deepEqual(sanitizeMessage({ t: 'unpick' }), { t: 'unpick' })
+})

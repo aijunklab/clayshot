@@ -29,3 +29,7 @@ test('이름 고르기, 대기, 차례 화면', () => {
   assert.equal(t.title, '2번 사대로 가세요')
   assert.equal(t.button, '사대에 섰어요')
 })
+
+test('me: 내 기록 화면은 제목·설명 없이 기록 영역만', () => {
+  assert.deepEqual(phoneView({ phase: 'me' }), { title: '', body: '' })
+})

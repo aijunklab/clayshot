@@ -4,6 +4,7 @@ import { phoneLink } from './src/link.mjs'
 import { sanitizeMessage } from './src/protocol.mjs'
 import { phoneView } from './src/phone-view.mjs'
 import { createSound } from './src/sound.mjs'
+import { chartSvg } from './src/growth.mjs'
 
 const $ = (id) => document.getElementById(id)
 const code = location.hash.slice(1)
@@ -27,6 +28,10 @@ function render() {
   $('steps').hidden = state.phase !== 'aim'
   $('shells').hidden = state.phase !== 'flying'
   $('names').hidden = state.phase !== 'pick'
+  $('me').hidden = state.phase !== 'me'
+  // 영점을 맞추기 전까지만 이름을 되돌릴 수 있다(그 뒤엔 기록이 섞이니 선생님이 사대 칸에서 뺀다)
+  $('namebox').hidden = !(['wait', 'turn'].includes(state.phase) && state.seat && !center)
+  $('myName').textContent = state.seat?.name ?? ''
   if (state.phase === 'pick') {
     $('names').replaceChildren(...(state.roster?.list ?? []).map((s) => {
       const b = document.createElement('button')
@@ -50,15 +55,17 @@ const makeLink = () => phoneLink({
     else if (m.t === 'seat') {
       state.seat = m
       if (!m.turn) { center = null; go('wait') }
-      else if (!SEATED.includes(state.phase) && state.phase !== 'turn') { navigator.vibrate?.([200, 100, 200]); go('turn') }
+      else if (!SEATED.includes(state.phase) && state.phase !== 'turn' && state.phase !== 'me') { navigator.vibrate?.([200, 100, 200]); go('turn') }
       else render()
     }
     else if (m.t === 'state' && m.phase === 'wait') go('wait')
     else if (m.t === 'state' && m.phase === 'zero') go('zero', { shotsLeft: 3 })
     else if (m.t === 'state' && m.phase === 'calib') { center = null; go('calib') }
+    else if (m.t === 'state' && m.phase === 'aim' && !center) go('calib')   // 영점을 잃은 폰(화면 껐다 켬): 쏘기 전에 다시 맞춘다
     else if (m.t === 'state' && m.phase === 'aim') { gesture.reset(); go('aim') }   // 자세가 틀려 콜이 안 됐다: 다시 준비 동작
     else if (m.t === 'state' && m.phase === 'pull') go('pull', { result: null })
     else if (m.t === 'state' && m.phase === 'flying') go('flying', { shotsLeft: 2, result: null })
+    else if (m.t === 'me') { clearTimeout(resultTimer); showMe(m) }
     else if (m.t === 'result') {
       if (m.hit) navigator.vibrate?.([30, 40, 80])
       go('result', { result: m })
@@ -90,7 +97,8 @@ document.addEventListener('visibilitychange', () => {
   wasHidden = false
   link.close(); link = makeLink()
   clearTimeout(resultTimer)
-  if (center) { center = null; gesture.reset(); go('calib') }
+  // 내 기록을 보던 중이면 그 화면은 두고, 다음에 쏠 때 영점부터 다시 맞춘다
+  if (center) { center = null; gesture.reset(); if (state.phase !== 'me') go('calib') }
 })
 
 let sensorAsked = null
@@ -124,6 +132,23 @@ $('names').addEventListener('click', (e) => {
   turnOnSensor()
   link.send({ t: 'pick', id: b.dataset.id })
   $('names').querySelectorAll('button').forEach((x) => (x.disabled = true))
+})
+function showMe(m) {
+  $('meHead').textContent = m.head; $('meBig').textContent = m.big; $('meSub').textContent = m.sub
+  $('meChartBox').hidden = !m.days.length
+  $('meChart').innerHTML = chartSvg(m.days)   // protocol이 날짜·숫자·난이도 글자만 통과시킨다
+  $('meBests').replaceChildren(...m.bests.map((b) => {
+    const d = document.createElement('div')
+    d.append(b.k, Object.assign(document.createElement('b'), { textContent: b.v }), b.d)
+    return d
+  }))
+  go('me')
+}
+$('notMe').addEventListener('click', () => {
+  if (!link || center) return
+  link.send({ t: 'unpick' })
+  state.seat = null
+  go('pick')
 })
 $('again').addEventListener('click', () => { center = null; go('calib') })
 

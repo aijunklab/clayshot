@@ -3,6 +3,7 @@ import { sanitizeRoster, classesOf, studentsOf, parseClassLines, autoSquads } fr
 import { toCsv, toBackup, fromBackup } from './records.mjs'
 import { personRanking, classRanking, weekStart } from './ranking.mjs'
 import { sanitizeSettings } from './settings.mjs'
+import { growthOf, chartSvg, LEVEL_KO } from './growth.mjs'
 
 const el = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag)
@@ -30,7 +31,7 @@ export function openPanel(kind, ctx, returnTo) {
   closePanel()
   const titles = { setup: '수업 설정', rank: '순위', records: '기록과 평가지' }
   const body = el('div')
-  const node = el('aside', { class: 'panel' + (kind === 'setup' ? ' wide' : ''), role: 'dialog', 'aria-label': titles[kind] },
+  const node = el('aside', { class: 'panel' + (kind !== 'rank' ? ' wide' : ''), role: 'dialog', 'aria-label': titles[kind] },
     el('button', { type: 'button', class: 'x', textContent: '닫기', onclick: closePanel }),
     el('h2', { textContent: titles[kind] }), body)
   const onKey = (e) => { if (e.key === 'Escape') closePanel() }
@@ -227,6 +228,51 @@ function download(name, text, type) {
 const today = () => new Date().toISOString().slice(0, 10)
 
 function records(body, ctx) {
+  const files = el('div'), kids = el('div')
+  const tabs = el('div', { class: 'seg' }, [['files', '내려받기'], ['kids', '학생별 보기']].map(([v, t]) => el('button', { type: 'button', textContent: t, 'aria-pressed': String(v === 'files'), onclick: (e) => {
+    tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.target)))
+    files.hidden = v !== 'files'; kids.hidden = v !== 'kids'
+  } })))
+  kids.hidden = true
+  body.append(tabs, files, kids)
+  recordFiles(files, ctx)
+  studentView(kids, ctx)
+}
+
+// 지금 고른 반 학생 한 명의 날짜별 명중률 그래프와 기록 표
+function studentView(body, ctx) {
+  const grade = ctx.grade(), cls = ctx.cls()
+  const list = grade ? studentsOf(ctx.getRoster(), grade, cls) : []
+  if (!list.length) return body.append(el('p', { class: 'note', textContent: '첫 화면에서 학년과 반을 먼저 고르세요.' }))
+  const recs = ctx.getRecords(), view = el('div')
+  const chips = el('div', { class: 'kids' }, list.map((s, i) => el('button', { type: 'button', textContent: `${s.no} ${s.name}`, 'aria-pressed': String(i === 0), onclick: (e) => {
+    chips.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.target))); show(s)
+  } })))
+  const MODE = { practice: '연습', eval: '평가', stage: '스테이지', zero: '영점사격' }
+  const md = (d) => d.replace('.', '월 ') + '일'
+  function show(s) {
+    const g = growthOf(recs, s.id)
+    const mine = recs.filter((x) => x.sid === s.id).sort((x, y) => y.at - x.at).slice(0, 12)
+    const chart = el('div')
+    chart.innerHTML = chartSvg(g.days, 560, 230)   // 날짜·숫자·정해진 난이도 글자만 들어간다
+    const box = (k, v, d) => el('div', {}, k, el('b', { textContent: v }), d)
+    const last = g.days.at(-1)
+    view.replaceChildren(el('div', { class: 'stu' },
+      el('div', {}, el('h3', {}, s.name, el('small', { textContent: `${s.grade}학년 ${s.cls}반 ${s.no}번, ${s.squad}조` })),
+        g.days.length ? chart : el('p', { class: 'note', textContent: '연습·평가 기록이 생기면 그래프가 그려져요.' }),
+        mine.length ? el('table', {}, el('thead', {}, el('tr', {}, ['날짜', '모드', '결과', '명중률'].map((t) => el('th', { textContent: t })))),
+          el('tbody', {}, mine.map((x) => el('tr', {}, el('td', { textContent: `${new Date(x.at).getMonth() + 1}월 ${new Date(x.at).getDate()}일` }),
+            el('td', { class: x.mode === 'eval' ? 'ev' : '', textContent: x.mode === 'practice' ? `연습 ${LEVEL_KO[x.level] ?? ''}` : MODE[x.mode] }),
+            el('td', { textContent: x.mode === 'zero' ? (x.group === null ? '-' : `탄착군 ${x.group}cm`) : x.mode === 'stage' ? `${x.score}점` : `${x.hits} / ${x.clays}` }),
+            el('td', { textContent: x.clays && x.mode !== 'stage' ? `${Math.round((100 * x.hits) / x.clays)}%` : '' }))))) : null),
+      el('div', { class: 'sumbox' }, [last && box('최근 명중률', `${last.r}%`, md(last.d)), g.best && box('최고 명중률', `${g.best.r}%`, md(g.best.d)),
+        g.evalLast && box('평가', `${g.evalLast.hits} / ${g.evalLast.clays}`, md(g.evalLast.d)), g.stage && box('스테이지 최고', `${g.stage.s}점`, md(g.stage.d))].filter(Boolean))))
+  }
+  body.append(chips, view)
+  show(list[0])
+}
+
+function recordFiles(body, ctx) {
   const recs = ctx.getRecords()
   const n = (m) => recs.filter((r) => r.mode === m).length
   const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true })

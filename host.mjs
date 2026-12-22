@@ -11,6 +11,7 @@ import { sanitizeRecords, addRecords } from './src/records.mjs'
 import { modeLabel, stageParams, createStageRun, evalDirections, EVAL_LEVEL } from './src/modes.mjs'
 import { createSession } from './src/session.mjs'
 import { openPanel, closePanel } from './src/host-panels.mjs'
+import { growthOf, prevDayRate } from './src/growth.mjs'
 
 const $ = (id) => document.getElementById(id)
 const stage = $('stage'), hero = $('hero')
@@ -101,7 +102,7 @@ const panelCtx = {
   getSettings: () => settings, setSettings,
   getRoster: () => roster, setRoster: (l) => { roster = sanitizeRoster(l); return store('roster', roster) },
   getRecords: () => records, setRecords: (l) => { records = sanitizeRecords(l); return store('records', records) },
-  grade: () => pick.grade, toast, onChange: renderHome,
+  grade: () => pick.grade, cls: () => pick.cls, toast, onChange: renderHome,
 }
 
 // ---------- 연결 ----------
@@ -141,6 +142,11 @@ function onMessage(id, raw) {
   }
   const sid = session.studentOf(id)?.id
   if (!sid) return
+  if (m.t === 'unpick') {
+    // 이번 조 사격에 들어간 학생은 기록이 섞이니 교사만 뺄 수 있다
+    if (game?.per.has(sid)) return send(sid, { t: 'state', phase: 'wait' })
+    return removeFromPad(sid)
+  }
   if (m.t === 'aim') {
     if (sid !== aimOwner) return
     lastRaw = aimFilter.feed(m, performance.now())
@@ -309,27 +315,31 @@ function renderLobby() {
       b.title = '눌러서 사대에서 빼기'
       b.addEventListener('click', () => {
         if (game || !confirm(`${p.name}을(를) 사대에서 뺄까요? 핸드폰에 명단이 다시 떠요.`)) return
-        const peer = session.peerOf(p.sid)
-        zeroQueue = zeroQueue.filter((x) => x !== p.sid)
-        if (zeroing?.sid === p.sid) cancelZero()
-        session.unpick(p.sid)
-        pumpZero()
-        if (peer) sendRoster(peer)
-        renderLobby()
+        removeFromPad(p.sid)
       })
     } else b.disabled = true
     return b
   }))
 }
 
-$('nextBtn').addEventListener('click', () => {
-  if (game) return
+function removeFromPad(sid) {
+  const peer = session.peerOf(sid)
+  zeroQueue = zeroQueue.filter((x) => x !== sid)
+  if (zeroing?.sid === sid) cancelZero()
+  session.unpick(sid)
+  pumpZero()
+  if (peer) sendRoster(peer)
+  renderLobby()
+}
+
+function nextSquad() {
   cancelZero()
   session.next()
   zeroQueue = []; zeroFits.clear(); lastResult = new Map()
   for (const s of studentsOf(roster, pick.grade, pick.cls)) { const p = session.peerOf(s.id); if (p) sendSeat(p) }
   renderLobby()
-})
+}
+$('nextBtn').addEventListener('click', () => { if (!game) nextSquad() })
 $('startBtn').addEventListener('click', startGame)
 
 // ---------- 교대 사격 ----------
@@ -343,7 +353,8 @@ function startGame() {
   for (const sid of order) send(sid, { t: 'state', phase: 'wait' })
   stage.dataset.s = 'game'
   renderCard()
-  setTimeout(() => { if (!game) return; game.busy = false; nextTurn() }, 1400)
+  const g = game
+  setTimeout(() => { if (game !== g) return; game.busy = false; nextTurn() }, 1400)
 }
 
 function nextTurn() {
@@ -389,10 +400,11 @@ function callFor(sid) {
   callout('풀!', '', 1200); sound?.pull()
   send(sid, { t: 'state', phase: 'pull' })
   const p = game.per.get(sid)
+  const g = game
   const dir = settings.mode === 'eval' ? p.dirs[p.clays] : ['left', 'center', 'right'][Math.floor(Math.random() * 3)]
   setTimeout(() => {
     pulling = false
-    if (!game || game.active !== sid || range.flying() || zeroing || session.statusOf(sid) !== 'ready') return
+    if (game !== g || game.active !== sid || range.flying() || zeroing || session.statusOf(sid) !== 'ready') return
     range.launch(dir, Math.random, performance.now())
     sound?.toss()
     send(sid, { t: 'state', phase: 'flying' })
@@ -424,7 +436,8 @@ range.onResolve((r) => {
   }
   game.voidClay = false
   renderCard()
-  setTimeout(() => { if (!game) return; game.busy = false; nextTurn() }, 1700)
+  const g = game
+  setTimeout(() => { if (game !== g) return; game.busy = false; nextTurn() }, 1700)
 })
 
 function finishZeroRound(sid, ok) {
@@ -440,34 +453,106 @@ function finishZeroRound(sid, ok) {
 }
 
 function finishSquad() {
-  const at = Date.now(), list = studentsOf(roster, pick.grade, pick.cls)
-  const recs = game.order.map((sid) => {
-    const s = list.find((x) => x.id === sid), p = game.per.get(sid)
-    const g = bestGroup.get(sid)
-    lastResult.set(sid, settings.mode === 'zero' ? `최고 탄착군 ${Number.isFinite(g) ? g + 'cm' : '-'}` : settings.mode === 'stage' ? `${p.run.state().stage}단계 ${p.run.state().score}점` : `${p.hits} / ${p.clays} 명중`)
+  const at = Date.now(), list = studentsOf(roster, pick.grade, pick.cls), mode = settings.mode
+  const rows = game.order.map((sid) => {
+    const s = list.find((x) => x.id === sid), p = game.per.get(sid), g = bestGroup.get(sid), st = p.run.state()
+    const rate = p.clays ? Math.round((100 * p.hits) / p.clays) : null
+    const prev = mode === 'practice' || mode === 'eval' ? prevDayRate(records, sid, mode, at) : null
+    const prevBest = Math.max(-1, ...records.filter((x) => x.sid === sid && x.mode === 'stage').map((x) => x.score))
+    lastResult.set(sid, mode === 'zero' ? `최고 탄착군 ${Number.isFinite(g) ? g + 'cm' : '-'}` : mode === 'stage' ? `${st.stage}단계 ${st.score}점` : `${p.hits} / ${p.clays} 명중`)
     return {
-      at, sid, grade: s.grade, cls: s.cls, no: s.no, name: s.name, squad: s.squad, mode: settings.mode,
-      level: settings.mode === 'practice' ? settings.level : settings.mode,
-      clays: settings.mode === 'zero' ? 0 : p.clays, hits: p.hits, first: p.first,
-      score: settings.mode === 'stage' ? p.run.state().score : p.hits,
-      group: settings.mode === 'zero' && Number.isFinite(g) ? g : null,
+      s, sid, pad: padOf(sid), p, g: Number.isFinite(g) ? g : null, rate, st, shot: mode === 'zero' ? p.rounds > 0 : p.clays > 0,
+      delta: rate !== null && prev !== null ? rate - prev : null, newBest: mode === 'stage' && p.clays > 0 && st.score > prevBest && prevBest >= 0,
     }
   })
-  records = addRecords(records, recs)
+  // 한 발도 안 쏜 학생(건너뜀·중간 끝내기)은 기록을 남기지 않는다
+  records = addRecords(records, rows.filter((r) => r.shot).map(({ s, sid, p, g, st }) => ({
+    at, sid, grade: s.grade, cls: s.cls, no: s.no, name: s.name, squad: s.squad, mode,
+    level: mode === 'practice' ? settings.level : mode,
+    clays: mode === 'zero' ? 0 : p.clays, hits: p.hits, first: p.first,
+    score: mode === 'stage' ? st.score : p.hits, group: mode === 'zero' ? g : null,
+  })))
   const saved = store('records', records)
-  for (const sid of game.order) send(sid, { t: 'state', phase: 'wait' })
+  for (const r of rows) sendMe(r, mode)
   // 경기 중 들어온 학생은 이제 사대에서 영점
   for (const p of session.pads()) if (p.status === 'zeroing' && !game.per.has(p.sid)) send(p.sid, { t: 'state', phase: 'calib' })
-  game = null; aimOwner = null
+  game = null; aimOwner = null; pulling = false
   range.setShowAim(false)
-  const s = session
-  setTimeout(() => {
-    if (session !== s || game) return
-    stage.dataset.s = 'lobby'
-    renderLobby()
-    if (saved) toast(`${session.current()}조 끝. 기록을 저장했어요.`)
-  }, 2500)
+  showResult(rows, mode, saved)
 }
+
+function sendMe(r, mode) {
+  const g = growthOf(records, r.sid), { p } = r
+  const d = r.delta === null ? '' : r.delta === 0 ? ' 지난번과 같아요.' : r.delta > 0 ? ` 지난번보다 ▲ ${r.delta}%p` : ` 지난번보다 ▼ ${-r.delta}%p`
+  const big = mode === 'zero' ? (r.g === null ? '-' : `${r.g}cm`) : mode === 'stage' ? `${r.st.score}점` : r.rate === null ? '-' : `${r.rate}%`
+  const sub = mode === 'zero' ? '세 번 쏜 탄착군 중 가장 작은 크기예요.'
+    : mode === 'stage' ? `${r.st.stage}단계까지, ${p.hits}개 명중.${r.newBest ? ' 내 최고 기록!' : ''}`
+    : p.clays ? `${p.clays}개 중 ${p.hits}개 명중, 첫 발 ${p.first}개.${d}` : '이번에는 쏘지 않았어요.'
+  const md = (x) => x.replace('.', '월 ') + '일'
+  const bests = [g.best && { k: '최고 명중률', v: `${g.best.r}%`, d: md(g.best.d) }, g.stage && { k: '스테이지 최고', v: `${g.stage.s}점`, d: md(g.stage.d) }, g.evalLast && { k: '평가', v: `${g.evalLast.hits} / ${g.evalLast.clays}`, d: md(g.evalLast.d) }].filter(Boolean)
+  send(r.sid, { t: 'me', head: `${r.s.name}, 오늘 ${modeLabel(settings)}`.slice(0, 30), big, sub, days: g.days.map(({ d, r: rr, l }) => ({ d, r: rr, l })), bests })
+}
+
+// ---------- 조 결과 ----------
+function showResult(rows, mode, saved) {
+  const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' })
+  const main = (r) => (mode === 'zero' ? r.g : mode === 'stage' ? r.st.score : r.rate)
+  const shot = rows.filter((r) => r.shot && main(r) !== null)
+  // 공동 1등은 모두 표시. 영점은 탄착군이 작을수록 잘한 것
+  const vals = shot.map(main), topV = mode === 'zero' ? Math.min(...vals) : Math.max(0, ...vals)
+  const isTop = (r) => r.shot && main(r) !== null && main(r) === topV && (mode === 'zero' || topV > 0)
+  const up = rows.reduce((b, r) => (r.delta > 0 && (!b || r.delta > b.delta) ? r : b), null)
+  const n = Math.max(10, ...rows.map((r) => r.p.res.length))
+  $('resTitle').textContent = `${session.current()}조 결과`
+  $('resNote').textContent = `${clsLabel}, ${modeLabel(settings)}${mode === 'practice' || mode === 'eval' ? `, 1인당 클레이 ${settings.shots}개` : ''}${saved ? '' : '. 기록 저장에 실패했어요'}`
+  const head = ['사대', '이름', mode === 'zero' ? '영점 3번' : '클레이', mode === 'zero' ? '최고 탄착군' : mode === 'stage' ? '점수' : '명중률', mode === 'stage' ? '도달 단계' : mode === 'zero' ? '' : '첫 발 명중', mode === 'stage' ? '' : mode === 'zero' ? '' : '지난번보다']
+  $('resHead').replaceChildren(...head.map((t) => el('span', '', t)))
+  $('resRows').replaceChildren(...rows.map((r) => {
+    const row = el('div', 'rrw'), nm = el('span', 'nm', r.s.name)
+    if (isTop(r)) nm.append(el('span', 'tag', mode === 'zero' ? '가장 작은 탄착군' : '1등'))
+    if (r === up) nm.append(el('span', 'tag up', '가장 많이 오름'))
+    if (r.newBest) nm.append(el('span', 'tag up', '최고 기록'))
+    const strip = el('span', 'strip'); strip.style.gridTemplateColumns = `repeat(${n}, 1fr)`
+    for (let i = 0; i < n; i++) strip.append(el('i', i < r.p.res.length ? (r.p.res[i] ? 'o' : 'x') : ''))
+    const pct = el('span', 'pct')
+    const v = main(r)
+    if (!r.shot || v === null) pct.textContent = '-'
+    else pct.append(String(v), el('small', '', mode === 'zero' ? 'cm' : mode === 'stage' ? '점' : '%'))
+    const first = el('span', 'first')
+    if (mode === 'stage' && r.shot) first.append(el('b', '', String(r.st.stage)), '단계')
+    else if (mode !== 'zero' && r.shot) first.append('첫 발 ', el('b', '', String(r.p.first)))
+    const d = mode === 'zero' || mode === 'stage' || !r.shot ? el('span', 'delta') : r.delta === null ? el('span', 'delta new', '첫 기록') : r.delta === 0 ? el('span', 'delta new', '그대로') : el('span', 'delta ' + (r.delta > 0 ? 'up' : 'dn'), `${r.delta > 0 ? '▲' : '▼'} ${Math.abs(r.delta)}%p`)
+    row.append(el('span', 'rno', String(r.pad)), nm, strip, pct, first, d)
+    return row
+  }))
+  const many = session.squads().length > 1
+  // 한 조뿐인 반은 '같은 조 한 번 더'나 '처음으로'만
+  $('resNext').hidden = !many
+  $('resNext').textContent = `다음: ${session.nextLabel()}조`
+  stage.dataset.s = 'result'
+  callout('')
+  ;(many ? $('resNext') : $('resAgain')).focus()
+}
+$('resAgain').addEventListener('click', () => {
+  if (game || !session) return
+  session.again()
+  if (!session.canStart()) { stage.dataset.s = 'lobby'; return renderLobby() }
+  startGame()
+})
+$('resNext').addEventListener('click', () => {
+  if (game || !session) return
+  nextSquad()
+  stage.dataset.s = 'lobby'
+  renderLobby()
+})
+$('resHome').addEventListener('click', () => $('back').click())
+$('endBtn').addEventListener('click', () => {
+  if (!game || !confirm('여기서 끝낼까요? 지금까지 쏜 기록만 저장돼요.')) return
+  zeroQueue = []
+  if (zeroing) cancelZero()
+  range.abort()
+  finishSquad()
+})
 
 // ---------- 화면 조각 ----------
 let callTimer = 0

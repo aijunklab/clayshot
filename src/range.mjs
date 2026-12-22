@@ -157,6 +157,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
     clay: () => clay,
     simTime: () => simT,
     flying: () => !!clay && !resolved,
+    abort() { clay = null; resolved = true },   // 교사가 중간에 끝냄: 판정 없이 치운다
     onResolve: (cb) => resolveCbs.push(cb),
     launch(dir, rand = Math.random, tMs = lastMs ?? 0) {
       if (clay && !resolved) return   // 날고 있는 클레이가 있으면 새로 던지지 않는다 (콜이 두 번 와도 한 번만)

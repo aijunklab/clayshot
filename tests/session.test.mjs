@@ -66,3 +66,12 @@ test('조원이 사대보다 많으면 사대 번호를 이어서 준다', () =>
   const six = [1, 2, 3, 4, 5, 6].map((n) => stu(n, 'A'))
   assert.deepEqual(createSession({ students: six, stations: 5 }).pads().map((p) => p.pad), [1, 2, 3, 4, 5, 6])
 })
+
+test('again: 다 쏜 학생을 같은 조로 다시 쏘게 준비 상태로', () => {
+  const s = createSession({ students: [{ id: 'a', no: 1, name: '가', squad: 'A' }, { id: 'b', no: 2, name: '나', squad: 'A' }] })
+  s.pick('p1', 'a'); s.setZeroing('a', false); s.setDone('a')
+  s.again()
+  assert.equal(s.statusOf('a'), 'ready')
+  assert.equal(s.statusOf('b'), null)
+  assert.equal(s.canStart(), true)
+})

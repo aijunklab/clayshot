@@ -40,6 +40,19 @@
   .app[data-phase="turn"] { background: var(--clay); color: #fff; }
   .app[data-phase="turn"] .main p, .app[data-phase="turn"] .top, .app[data-phase="turn"] .top b { color: #fff; }
   .app[data-phase="turn"] .btn { background: #fff; color: var(--ink); }
+  .namebox { margin-top: 22px; padding: 12px 14px 12px 16px; background: var(--soft); border-radius: 12px; font-size: 18px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--ink); }
+  .namebox button { flex: none; font-size: 14px; font-weight: 700; color: #b4471f; padding: 8px 10px; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px #e3d4cc; }
+  .app[data-phase="me"] .main { align-self: start; }
+  .app[data-phase="me"] .main h1, .app[data-phase="me"] .main > p { display: none; }
+  .me .who { font-size: 15px; color: #555; }
+  .me .big { font-family: var(--num); font-weight: 700; font-size: 86px; line-height: .95; letter-spacing: -.03em; margin-top: 4px; }
+  .me .sub { font-size: 16px; color: #444; margin-top: 8px; line-height: 1.5; }
+  .me .chartbox { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .me h4 { margin: 0 0 6px; font-size: 14px; }
+  .me .bests { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-top: 14px; }
+  .me .bests div { background: var(--soft); border-radius: 12px; padding: 10px 12px; font-size: 12px; color: #666; }
+  .me .bests b { display: block; font-family: var(--num); font-size: 22px; color: var(--ink); margin: 2px 0; }
+  .me .foot { margin: 18px 0 0; text-align: center; font-size: 14px; color: var(--sub); }
   .flash { animation: flash .12s ease-out; }
   @keyframes flash { from { background: #fff; } }
 </style>
@@ -55,6 +68,15 @@
     </div>
     <div class="shells" id="shells" hidden><i></i><i></i></div>
     <div class="names" id="names" hidden></div>
+    <div class="namebox" id="namebox" hidden><span id="myName"></span><button type="button" id="notMe">내 이름이 아니에요</button></div>
+    <div class="me" id="me" hidden>
+      <div class="who" id="meHead"></div>
+      <div class="big" id="meBig"></div>
+      <div class="sub" id="meSub"></div>
+      <div class="chartbox" id="meChartBox"><h4>날짜별 명중률</h4><div id="meChart"></div></div>
+      <div class="bests" id="meBests"></div>
+      <p class="foot">다음 차례를 기다려요</p>
+    </div>
   </div>
   <div class="actions">
     <button class="btn" id="action" type="button"></button>
