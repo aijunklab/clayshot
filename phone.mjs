@@ -37,6 +37,8 @@ const makeLink = () => phoneLink({
     const m = sanitizeMessage(raw)
     if (!m) return
     if (m.t === 'ping') link.send({ t: 'pong', id: m.id })
+    else if (m.t === 'state' && m.phase === 'zero') go('zero', { shotsLeft: 3 })
+    else if (m.t === 'state' && m.phase === 'calib') { center = null; go('calib') }
     else if (m.t === 'state' && m.phase === 'aim') { gesture.reset(); go('aim') }   // 자세가 틀려 콜이 안 됐다: 다시 준비 동작
     else if (m.t === 'state' && m.phase === 'pull') go('pull', { result: null })
     else if (m.t === 'state' && m.phase === 'flying') go('flying', { shotsLeft: 2, result: null })
@@ -86,19 +88,19 @@ async function turnOnSensor() {
 
 $('action').addEventListener('click', () => {
   if (state.phase === 'perm') turnOnSensor()
-  else if (state.phase === 'calib' && forward) { center = forward; link.send({ t: 'calib' }); gesture.reset(); go('aim') }
+  else if (state.phase === 'calib' && forward) { center = forward; link.send({ t: 'calib' }); gesture.reset(); go('zero', { shotsLeft: 3 }) }
   else if (state.phase === 'aim') link.send({ t: 'ready' })
 })
 $('again').addEventListener('click', () => { center = null; go('calib') })
 
 // 쏘는 동안은 화면 어디를 눌러도 발사
 $('app').addEventListener('pointerdown', (e) => {
-  if (state.phase !== 'flying' || state.shotsLeft < 1) return
+  if ((state.phase !== 'flying' && state.phase !== 'zero') || state.shotsLeft < 1) return
   e.preventDefault()
   link.send({ t: 'fire', seq: ++seq % 10000 })
   sound?.shot(); navigator.vibrate?.(60)
   $('app').classList.remove('flash'); void $('app').offsetWidth; $('app').classList.add('flash')
-  go('flying', { shotsLeft: state.shotsLeft - 1 })
+  go(state.phase, { shotsLeft: state.shotsLeft - 1 })
 })
 
 if (!code) go('none', {}), ($('title').textContent = '방 코드가 없어요'), ($('body').textContent = '큰 화면의 QR을 다시 찍어 주세요.')

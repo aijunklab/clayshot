@@ -179,3 +179,16 @@ test('launch kicks up dust from the trap house roof', () => {
   const roof = project(cam, [0, 15, 0.9])
   assert.ok(ctx.calls.some((c) => c[0] === 'arc' && Math.abs(c[1] - roof.px) < 60 && Math.abs(c[2] - roof.py) < 30 && c[3] > 4), 'dust near roof')
 })
+
+test('zero view hides the crosshair and shows target and impacts', () => {
+  const ctx = fakeCtx()
+  const r = createRange(ctx, cam, assets)
+  r.setZeroView({ targets: [{ px: 300, py: 300 }, { px: 500, py: 300 }], current: 1, marks: [{ px: 520, py: 310 }] })
+  ctx.calls.length = 0; r.tick(16)
+  assert.ok(!ctx.calls.some((c) => c[0] === 'arc' && c[3] === 34), 'no crosshair ring')
+  assert.ok(ctx.calls.some((c) => c[0] === 'arc' && c[1] === 500 && c[2] === 300), 'target')
+  assert.ok(ctx.calls.some((c) => c[0] === 'arc' && c[1] === 300 && c[2] === 300), 'already shot target stays for comparison')
+  assert.ok(ctx.calls.some((c) => c[0] === 'arc' && c[1] === 520 && c[2] === 310), 'impact')
+  r.setZeroView(null); ctx.calls.length = 0; r.tick(32)
+  assert.ok(ctx.calls.some((c) => c[0] === 'arc' && c[3] === 34), 'crosshair back')
+})

@@ -15,3 +15,8 @@ test('result hit shows 명중', () => assert.equal(phoneView({ phase: 'result', 
 test('result miss shows 실중', () => assert.equal(phoneView({ phase: 'result', result: { hit: false, smoke: false } }).title, '실중'))
 test('aim offers button call as fallback', () => assert.equal(phoneView({ phase: 'aim' }).button, '버튼으로 부르기'))
 test('pull shows 풀', () => assert.equal(phoneView({ phase: 'pull' }).title, '풀!'))
+test('zero tells to aim the phone itself at the target', () => {
+  const v = phoneView({ phase: 'zero', shotsLeft: 2 })
+  assert.match(v.title, /영점사격 2\/3/)
+  assert.match(v.body, /표적/)
+})

@@ -24,3 +24,4 @@ test('accepts state with known phase only', () => {
 })
 test('accepts pull state', () => assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'pull' }), { t: 'state', phase: 'pull' }))
 test('accepts aim state (host sends the shooter back to aiming)', () => assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'aim' }), { t: 'state', phase: 'aim' }))
+test('accepts zero state', () => assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'zero' }), { t: 'state', phase: 'zero' }))

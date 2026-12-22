@@ -51,6 +51,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
 
   const drawnSize = (p) => Math.max(MIN_PX, (f * CLAY_D * SHOW_SCALE) / p.depth) * 1.2
 
+  let zeroView = null   // { targets: [{px,py}], current: 표적 번호(다 쐈으면 -1), marks: [{px,py}] }
   const hp = project(cam, HOLD_AT)
   const hold = { px: hp.px, py: hp.py, u: hp.px / (W / 2) - 1, v: 1 - hp.py / (H / 2) }
 
@@ -70,7 +71,21 @@ export function createRange(ctx, cam, assets, opts = {}) {
         ctx.restore()
       }
     }
-    if (!clay || resolved) {
+    if (zeroView) {
+      // 영점 표적: 흰 판에 주황 동심원. 쏜 표적도 흐리게 남겨 탄착과 비교하게 한다
+      zeroView.targets.forEach((t, i) => {
+        ctx.globalAlpha = i === zeroView.current ? 1 : 0.45
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(t.px, t.py, 46, 0, Math.PI * 2); ctx.fill()
+        ctx.strokeStyle = '#f26a1b'; ctx.lineWidth = 5
+        for (const rr of [36, 22]) { ctx.beginPath(); ctx.arc(t.px, t.py, rr, 0, Math.PI * 2); ctx.stroke() }
+        ctx.fillStyle = '#f26a1b'; ctx.beginPath(); ctx.arc(t.px, t.py, 8, 0, Math.PI * 2); ctx.fill()
+      })
+      ctx.globalAlpha = 1
+      for (const m of zeroView.marks) {
+        ctx.fillStyle = '#111'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3
+        ctx.beginPath(); ctx.arc(m.px, m.py, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      }
+    } else if (!clay || resolved) {
       // 기다리는 동안 총을 댈 자리를 살짝 표시
       ctx.globalAlpha = 0.75; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2
       ctx.beginPath(); ctx.moveTo(hold.px - 40, hold.py + 6); ctx.lineTo(hold.px - 40, hold.py); ctx.lineTo(hold.px + 40, hold.py); ctx.lineTo(hold.px + 40, hold.py + 6); ctx.stroke()
@@ -105,6 +120,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
       }
     }
     ctx.globalAlpha = 1
+    if (zeroView) return   // 영점사격 중에는 조준점을 숨긴다: 화면을 보고 맞추면 영점이 안 된다
     const { px, py } = aimPxOf()
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 3
     ctx.beginPath(); ctx.arc(px, py, 34, 0, Math.PI * 2)
@@ -123,6 +139,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
     setAim: (a) => { aim = a },
     aimPx: aimPxOf,
     holdPoint: () => hold,
+    setZeroView: (z) => { zeroView = z },
     nearHold() { const a = aimPxOf(); return Math.hypot(a.px - hold.px, a.py - hold.py) <= HOLD_PX },
     clay: () => clay,
     simTime: () => simT,

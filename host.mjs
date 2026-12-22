@@ -5,6 +5,7 @@ import { hostLink } from './src/link.mjs'
 import { sanitizeMessage } from './src/protocol.mjs'
 import { createSound } from './src/sound.mjs'
 import { parseSettings, sanitizeSettings } from './src/settings.mjs'
+import { fitZero, applyZero, zeroTargets, onScreenCm } from './src/zero.mjs'
 
 const $ = (id) => document.getElementById(id)
 const local = new URLSearchParams(location.search).has('local')
@@ -20,7 +21,7 @@ if (local) window.__range = range   // 개발용: 자동 점검 스크립트가 
 let sound = null
 
 // 설정
-const fields = { sW: 'widthM', sD: 'distanceM', sP: 'patternScale', sS: 'speed', sQ: 'pullDelay', sL: 'lead', sH: 'holdCheck' }
+const fields = { sW: 'widthM', sD: 'distanceM', sP: 'patternScale', sS: 'speed', sQ: 'pullDelay', sL: 'lead', sH: 'holdCheck', sZ: 'zeroOnly' }
 for (const [id, key] of Object.entries(fields)) {
   const el = $(id)
   if (el.type === 'checkbox') el.checked = settings[key]; else el.value = settings[key]
@@ -49,6 +50,44 @@ $('start').addEventListener('click', () => {
 const signal = local ? (await import('./src/signal-local.mjs')).createLocalSignal() : (await import('./src/signal-firebase.mjs')).createFirebaseSignal()
 
 const aimFilter = createAimFilter()
+
+// 영점: 영점사격 전에는 '영점 버튼을 누른 방향 = 트랩하우스 위'로 두고, 영점사격을 마치면 보정값을 쓴다
+let zeroFit = null, zeroing = null, lastRaw = { yaw: 0, pitch: 0 }, bestGroup = Infinity
+function toScreenAngles(a) {
+  if (zeroFit) return applyZero(zeroFit, a)
+  const h = screenToAngles(range.holdPoint(), geo)
+  return { yaw: a.yaw + h.yaw, pitch: a.pitch + h.pitch }
+}
+const uvToPx = ({ u, v }) => ({ px: ((u + 1) / 2) * 1920, py: ((1 - v) / 2) * 1080 })
+function startZero() {
+  zeroFit = null
+  const targets = zeroTargets(range.holdPoint())
+  zeroing = { i: 0, targets, samples: [], marks: [] }
+  range.setZeroView({ targets: targets.map(uvToPx), current: 0, marks: [] })
+  callout('영점사격: 핸드폰으로 표적을 겨눠 쏘세요', 'pull', 2200)
+  link.send(shooter, { t: 'state', phase: 'zero' })
+}
+function zeroShot() {
+  const z = zeroing, t = screenToAngles(z.targets[z.i], geo), hitAt = toScreenAngles(lastRaw)
+  z.samples.push({ a: { ...lastRaw }, t })
+  z.marks.push(uvToPx(anglesToScreen(hitAt, geo)))
+  callout(`${Math.round(onScreenCm(geo, t, hitAt))}cm`, 'miss', 900)
+  z.i++
+  range.setZeroView({ targets: z.targets.map(uvToPx), current: z.i < 3 ? z.i : -1, marks: z.marks })
+  if (z.i < 3) return
+  const fit = fitZero(z.samples, geo), cm = Math.round(fit.groupCm)
+  if (fit.ok) {
+    zeroFit = fit; bestGroup = Math.min(bestGroup, cm)
+    callout(`영점 완료, 탄착군 ${cm}cm`, 'hit', 2400)
+    if (settings.zeroOnly) $('total').innerHTML = `${cm}<small>cm 최고 ${bestGroup}cm</small>`
+  } else callout(Number.isFinite(cm) ? `탄착이 ${cm}cm로 흩어졌어요. 영점 다시` : '영점 다시', 'miss', 2400)
+  setTimeout(() => {
+    zeroing = null; range.setZeroView(null)
+    if (!fit.ok) link.send(shooter, { t: 'state', phase: 'calib' })
+    else if (settings.zeroOnly) startZero()
+    else link.send(shooter, { t: 'state', phase: 'aim' })
+  }, 2400)
+}
 let pulling = false
 let shooter = null, pingId = 0, pingSent = new Map(), rtts = [], hits = 0, shotClays = 0, results = []
 const link = hostLink({
@@ -57,12 +96,10 @@ const link = hostLink({
   onMessage(id, raw) {
     const m = sanitizeMessage(raw)
     if (!m || id !== shooter) return
-    if (m.t === 'aim') {
-      // 영점은 트랩하우스 위에서 맞췄으니, 핸드폰 각도 0 = 홀드 포인트
-      const a = aimFilter.feed(m, performance.now()), h = screenToAngles(range.holdPoint(), geo)
-      range.setAim(anglesToScreen({ yaw: a.yaw + h.yaw, pitch: a.pitch + h.pitch }, geo))
-    }
-    else if (m.t === 'calib') aimFilter.reset()
+    if (m.t === 'aim') { lastRaw = aimFilter.feed(m, performance.now()); range.setAim(anglesToScreen(toScreenAngles(lastRaw), geo)) }
+    else if (m.t === 'calib') { aimFilter.reset(); startZero() }
+    else if (m.t === 'fire' && zeroing) zeroShot()
+    else if ((zeroing || settings.zeroOnly) && m.t === 'ready') return   // 영점사격 중엔 클레이를 부르지 않는다
     else if (m.t === 'ready' && !range.flying() && !pulling && settings.holdCheck && !range.nearHold()) {
       // 실제 사수처럼 트랩하우스 위에 총을 대야 콜이 된다
       callout('트랩하우스 위에 대고 멈추세요', 'miss', 1600)

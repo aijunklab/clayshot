@@ -1,7 +1,7 @@
 // 핸드폰 ↔ 큰 화면 메시지. 같은 방 코드를 아는 누구나 보낼 수 있으니 받는 쪽은 반드시 여기를 거친다
 const num = (x, max) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= max
 const seqOk = (s) => Number.isInteger(s) && s >= 0 && s <= 9999
-const PHASES = ['calib', 'wait', 'aim', 'pull', 'flying']
+const PHASES = ['calib', 'zero', 'wait', 'aim', 'pull', 'flying']
 
 const shapes = {
   aim: (m) => num(m.yaw, Math.PI) && num(m.pitch, Math.PI) && { yaw: m.yaw, pitch: m.pitch },
