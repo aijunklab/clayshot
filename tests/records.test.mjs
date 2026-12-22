@@ -1,0 +1,34 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { sanitizeRecords, addRecords, toCsv, toBackup, fromBackup } from '../src/records.mjs'
+
+const r = (o) => ({ at: new Date(2026, 11, 22, 10, 5).getTime(), sid: '2-3-1', grade: 2, cls: 3, no: 1, name: '김서준', squad: 'A', mode: 'practice', level: 'normal', clays: 10, hits: 7, first: 5, score: 7, group: null, ...o })
+
+test('CSV는 BOM과 머리말, 평가는 따로', () => {
+  const list = [r(), r({ mode: 'eval', level: 'eval', hits: 9 })]
+  const ev = toCsv(list, 'eval'), other = toCsv(list, 'other')
+  assert.ok(ev.startsWith('\uFEFF날짜,학년,반,번호,이름,조,모드,난이도,클레이,명중,1발째명중,점수,탄착군cm'))
+  assert.equal(ev.trim().split('\n').length, 2)
+  assert.match(ev, /,평가,/)
+  assert.match(other, /^2026-12-22 10:05,2,3,1,김서준,A,연습,보통,10,7,5,7,$/m)
+})
+
+test('이름의 쉼표와 따옴표를 이스케이프', () => assert.match(toCsv([r({ name: '김"서,준' })], 'other'), /"김""서,준"/))
+
+test('엑셀 수식으로 읽히는 이름은 무력화', () => assert.match(toCsv([r({ name: '=1+1' })], 'other'), /,'=1\+1,/))
+
+test('백업 왕복, 깨진 파일은 null', () => {
+  const b = toBackup({ roster: [], records: [r()], settings: {} })
+  assert.equal(fromBackup(b).records.length, 1)
+  assert.equal(fromBackup('{'), null)
+  assert.equal(fromBackup('{"app":"x"}'), null)
+})
+
+test('깨진 기록 항목은 버린다', () => assert.equal(sanitizeRecords([r(), { mode: 'x' }, 3]).length, 1))
+
+test('기록은 최대 개수를 넘으면 오래된 것부터 버린다', () => {
+  const many = Array.from({ length: 20000 }, (_, i) => r({ at: i + 1 }))
+  const out = addRecords(many, [r({ at: 99999999 })])
+  assert.equal(out.length, 20000)
+  assert.equal(out[0].at, 2)
+})
