@@ -90,6 +90,15 @@
   .pad.in { background: #fff; } .pad.in .no { color: var(--ink2); } .pad.in .st2 { color: #2f7a3e; }
   .pad.busy .st2 { color: var(--clay); }
   .pad.off .nm { color: #8a857a; font-weight: 500; }
+  .duelPick { position: absolute; left: 43cqw; right: 3cqw; top: 6cqw; background: #fff; border-radius: .5cqw; padding: 1.4cqw 1.6cqw; box-shadow: 0 .4cqw 1.6cqw rgba(0,0,0,.18); }
+  .duelPick[hidden] { display: none; }
+  .duelPick h3 { margin: 0; font-size: 1.5cqw; } .duelPick p { margin: .3cqw 0 1cqw; font-size: 1.05cqw; color: var(--sub2); }
+  .chips2 { display: flex; flex-wrap: wrap; gap: .5cqw; max-height: 17cqw; overflow-y: auto; }
+  .chips2 button { padding: .45cqw .9cqw; border-radius: 2cqw; background: #f3f1ec; font-size: 1.15cqw; font-weight: 600; }
+  .chips2 button:disabled { opacity: .35; }
+  .chips2 button.blue { background: #2f6bff; color: #fff; } .chips2 button.red { background: #ff3b5c; color: #fff; }
+  .chips2 button small { margin-left: .3cqw; font-size: .9cqw; opacity: .7; }
+  .pad.blue { box-shadow: inset 0 .5cqw 0 #2f6bff; } .pad.red { box-shadow: inset 0 .5cqw 0 #ff3b5c; }
   .go { position: absolute; right: 3cqw; bottom: 15.5cqw; display: flex; gap: 1cqw; align-items: center; }
   .go span { color: #fff; font-size: 1.1cqw; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
   .go .squad { font-weight: 700; }
@@ -329,6 +338,7 @@
       <div class="qr" id="qr"></div>
       <div><h2>핸드폰으로 QR을 찍고<br>내 이름을 고르세요</h2><div class="code" id="code"></div><p class="codeHelp" id="codeHelp"></p><p id="modeNote"></p></div>
     </div>
+    <div class="duelPick" id="duelPick" hidden><h3>1대1 선수 고르기</h3><p>먼저 누른 학생이 파랑, 다음이 빨강. 다시 누르면 빠져요</p><div class="chips2" id="duelChips"></div></div>
     <div class="pads" id="pads"></div>
     <div class="go"><span id="count"></span><span class="squad" id="squad"></span><span class="waitNote" id="waitNote"></span><button class="gbtn ghost" type="button" id="nextBtn"></button><button class="gbtn" type="button" id="startBtn" disabled>사격 시작</button></div>
   </section>

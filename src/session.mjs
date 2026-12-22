@@ -7,11 +7,12 @@ export function createSession({ students, stations = 5 }) {
   const peerBySid = new Map(), sidByPeer = new Map()
   const status = new Map()   // sid → 'zeroing' | 'ready' | 'done' (현재 조만)
   const order = squadsOf(students)
-  let cur = 0
+  let cur = 0, lineup = null   // lineup: 1대1처럼 교사가 고른 학생들. 있으면 조 대신 이들이 사대에 선다(고른 순서대로)
 
   const current = () => order[cur] ?? ''
-  const isCurrent = (sid) => byId.get(sid)?.squad === current()
-  const members = () => students.filter((s) => s.squad === current()).sort((a, b) => a.no - b.no)
+  const isCurrent = (sid) => (lineup ? lineup.includes(sid) : byId.get(sid)?.squad === current())
+  const members = () => (lineup ? lineup.map((id) => byId.get(id)).filter(Boolean) : students.filter((s) => s.squad === current()).sort((a, b) => a.no - b.no))
+  function restart() { status.clear(); for (const s of members()) if (peerBySid.has(s.id)) status.set(s.id, 'zeroing') }
 
   function release(sid) { const p = peerBySid.get(sid); if (p) sidByPeer.delete(p); peerBySid.delete(sid); status.delete(sid) }
 
@@ -44,11 +45,18 @@ export function createSession({ students, stations = 5 }) {
     isCurrent,
     nextLabel: () => order[(cur + 1) % order.length] ?? '',
     next() {
-      status.clear()
       cur = (cur + 1) % Math.max(1, order.length)
-      for (const s of members()) if (peerBySid.has(s.id)) status.set(s.id, 'zeroing')
+      restart()
       return current()
     },
+    // 이미 고른 학생은 영점 상태를 그대로 둔다(한 명만 바꿔도 남은 선수는 다시 안 맞춘다)
+    setLineup(ids) {
+      const keep = new Map(status)
+      lineup = ids ? ids.filter((id) => byId.has(id)) : null
+      restart()
+      for (const s of members()) if (keep.has(s.id) && status.has(s.id)) status.set(s.id, keep.get(s.id) === 'done' ? 'ready' : keep.get(s.id))
+    },
+    lineup: () => lineup,
     pads: () => members().map((s, i) => ({ pad: i + 1, sid: peerBySid.has(s.id) ? s.id : null, name: s.name, status: peerBySid.has(s.id) ? status.get(s.id) ?? 'zeroing' : 'empty' })),
     stations: () => stations,
     setZeroing(sid, on) { if (status.has(sid) && status.get(sid) !== 'done') status.set(sid, on ? 'zeroing' : 'ready') },

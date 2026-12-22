@@ -127,7 +127,7 @@ const aimFilter = createAimFilter()
 let lastRaw = { yaw: 0, pitch: 0 }, aimOwner = null, snapNext = true
 const zeroFits = new Map(), bestGroup = new Map()
 let zeroQueue = [], zeroing = null, game = null, pulling = false, lastResult = new Map()
-const duelAim = new Map(), duelDone = new Set()   // 1대1: 학생별 조준 필터, 이번 수업에 이미 대결한 학생
+const duelAim = new Map()   // 1대1: 학생별 조준 필터
 const squadAvg = new Map()   // 이번 수업 스테이지 조 대항: 조 → 평균 점수(인원이 달라 평균)
 
 const send = (sid, msg) => { const p = session?.peerOf(sid); if (p) link.send(p, msg) }
@@ -145,7 +145,7 @@ function sendSeat(peerId) {
   const st = session.studentOf(peerId)
   if (!st) return sendRoster(peerId)
   const cur = session.isCurrent(st.id)
-  link.send(peerId, { t: 'seat', name: st.name, squad: st.squad, pad: cur ? padOf(st.id) : null, turn: cur, note: cur ? '' : `지금 ${session.current()}조가 쏘고 있어요. 기다려요.` })
+  link.send(peerId, { t: 'seat', name: st.name, squad: st.squad, pad: cur ? padOf(st.id) : null, turn: cur, note: cur ? '' : session.lineup() ? '1대1 선수로 뽑히면 진동이 울려요.' : `지금 ${session.current()}조가 쏘고 있어요. 기다려요.` })
 }
 
 function onMessage(id, raw) {
@@ -288,8 +288,9 @@ function enterLobby() {
   closeMenu(); closePanel()
   const list = studentsOf(roster, pick.grade, pick.cls)
   session = createSession({ students: list })
+  if (settings.mode === 'duel') session.setLineup([])   // 1대1은 조 대신 교사가 고른 두 명
   clsLabel = `${pick.grade}학년 ${pick.cls}반`
-  zeroFits.clear(); bestGroup.clear(); zeroQueue = []; zeroing = null; game = null; lastResult = new Map(); squadAvg.clear(); duelDone.clear()
+  zeroFits.clear(); bestGroup.clear(); zeroQueue = []; zeroing = null; game = null; lastResult = new Map(); squadAvg.clear()
   const code = String(Math.floor(100000 + Math.random() * 900000))
   const phoneUrl = new URL(`phone.html${local ? '?local' : ''}#${code}`, location.href).href
   const qr = qrcode(0, 'M'); qr.addData(phoneUrl); qr.make()
@@ -331,9 +332,11 @@ function renderLobby() {
   stage.classList.toggle('zeroing', !!zeroing)
   const pads = session.pads()
   $('count').textContent = `${clsLabel} ${session.total()}명 중 ${session.joinedCount()}명 들어왔어요`
-  $('squad').textContent = `지금 ${session.current()}조`
+  const duel = !!session.lineup()
+  $('squad').textContent = duel ? '1대1' : `지금 ${session.current()}조`
   const many = session.squads().length > 1
-  $('nextBtn').hidden = !many
+  $('nextBtn').hidden = !many || duel
+  renderDuelPick()
   $('nextBtn').textContent = `다음: ${session.nextLabel()}조`
   $('nextBtn').disabled = !!game
   $('startBtn').disabled = !!game || !session.canStart() || !!zeroing
@@ -343,7 +346,7 @@ function renderLobby() {
   $('pads').replaceChildren(...pads.map((p) => {
     const b = document.createElement('button')
     b.type = 'button'
-    b.className = 'pad' + (p.status === 'empty' ? ' off' : ' in') + (p.status === 'zeroing' ? ' busy' : '')
+    b.className = 'pad' + (p.status === 'empty' ? ' off' : ' in') + (p.status === 'zeroing' ? ' busy' : '') + (duel ? ' ' + TINT[p.pad - 1] : '')
     const st = { empty: '안 들어옴', zeroing: zeroing?.sid === p.sid ? '영점사격 중' : '영점 맞추는 중', ready: '영점 준비됨', done: lastResult.get(p.sid) ?? '다 쐈어요' }[p.status]
     b.append(Object.assign(document.createElement('div'), { className: 'no', textContent: p.pad }), Object.assign(document.createElement('div'), { className: 'nm', textContent: p.name }), Object.assign(document.createElement('div'), { className: 'st2', textContent: st }))
     if (p.sid) {
@@ -380,6 +383,30 @@ function answerTransfer(ok) {
 $('bkSave').addEventListener('click', () => saveBackup(panelCtx))
 $('reqOk').addEventListener('click', () => answerTransfer(true))
 $('reqNo').addEventListener('click', () => answerTransfer(false))
+
+// 1대1 선수 고르기: 들어온 학생 누구나(조 무관). 바뀐 학생 폰에는 차례·대기를 다시 알린다
+function renderDuelPick() {
+  const box = $('duelPick'), lu = session.lineup()
+  box.hidden = !lu
+  if (!lu) return
+  $('duelChips').replaceChildren(...studentsOf(roster, pick.grade, pick.cls).map((s) => {
+    const k = lu.indexOf(s.id), b = Object.assign(document.createElement('button'), { type: 'button', className: k >= 0 ? TINT[k] : '', textContent: s.name })
+    if (k >= 0) b.append(Object.assign(document.createElement('small'), { textContent: TINT_KO[k] }))
+    b.disabled = !session.peerOf(s.id) || !!game
+    b.title = session.peerOf(s.id) ? '' : '아직 안 들어왔어요'
+    b.addEventListener('click', () => setDuelists(k >= 0 ? lu.filter((x) => x !== s.id) : lu.length >= 2 ? (toast('두 명까지예요. 바꿀 학생을 먼저 눌러 빼세요.'), lu) : [...lu, s.id]))
+    return b
+  }))
+}
+function setDuelists(next) {
+  const before = session.lineup() ?? []
+  if (game || next.join() === before.join()) return
+  session.setLineup(next)
+  zeroQueue = zeroQueue.filter((x) => session.isCurrent(x))
+  if (zeroing && !session.isCurrent(zeroing.sid)) cancelZero()
+  for (const sid of new Set([...before, ...next])) { const p = session.peerOf(sid); if (p) sendSeat(p) }
+  pumpZero(); renderLobby()
+}
 
 function removeFromPad(sid) {
   const peer = session.peerOf(sid)
@@ -627,13 +654,8 @@ function sendMe(r, mode) {
 // ---------- 1대1 (시험판): 두 명이 같은 클레이를 함께 노린다. 각자 1발, 먼저 맞히면 1점 ----------
 const TINT = ['blue', 'red'], TINT_KO = ['파랑', '빨강']
 function startDuel() {
-  const ready = session.turnOrder()
-  if (ready.length < 2) return toast('1대1은 영점을 맞춘 학생 2명이 필요해요.')
-  // 아직 대결 안 한 학생부터 둘. 다 했으면 처음부터 다시
-  let fresh = ready.filter((s) => !duelDone.has(s))
-  if (!fresh.length) { duelDone.clear(); fresh = ready }
-  const pair = [...fresh, ...ready.filter((s) => !fresh.includes(s))].slice(0, 2)
-  pair.forEach((s) => duelDone.add(s))
+  const pair = session.turnOrder()
+  if (pair.length < 2) return toast('1대1 선수 두 명을 고르고, 둘 다 영점을 맞춰야 시작해요.')
   const per = new Map(pair.map((sid) => [sid, { clays: 0, hits: 0, first: 0, res: [], rounds: 0, rh: [], rf: [], run: createStageRun(), dirs: [] }]))
   game = { order: pair, per, idx: -1, active: null, busy: true, duel: { pair, n: 0 } }
   for (const s of pair) duelAim.set(s, { f: createAimFilter(), snap: true })
@@ -736,10 +758,10 @@ function showResult(rows, mode, saved, round = 0) {
   }
   const many = session.squads().length > 1
   // 한 조뿐인 반은 '같은 조 한 번 더'나 '처음으로'만
-  $('resNext').hidden = !many && !round
-  $('resNext').textContent = round ? `${round + 1}라운드 시작` : `다음: ${session.nextLabel()}조`
+  $('resNext').hidden = !many && !round && mode !== 'duel'
+  $('resNext').textContent = mode === 'duel' ? '다음 대결 고르기' : round ? `${round + 1}라운드 시작` : `다음: ${session.nextLabel()}조`
   $('resAgain').hidden = !!round
-  $('resAgain').textContent = mode === 'duel' ? '다음 대결' : '같은 조 한 번 더'
+  $('resAgain').textContent = mode === 'duel' ? '같은 두 명 한 번 더' : '같은 조 한 번 더'
   stage.dataset.s = 'result'
   callout('')
   ;(many || round ? $('resNext') : $('resAgain')).focus()
@@ -753,7 +775,7 @@ $('resAgain').addEventListener('click', () => {
 $('resNext').addEventListener('click', () => {
   if (game?.brk) return nextRound()
   if (game || !session) return
-  nextSquad()
+  if (session.lineup()) setDuelists([]); else nextSquad()
   stage.dataset.s = 'lobby'
   renderLobby()
 })

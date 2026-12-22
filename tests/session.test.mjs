@@ -85,3 +85,27 @@ test('폰 바꾸기: 새 폰이 같은 학생을 이어받고 상태는 그대�
   assert.equal(s.studentOf('p1'), null)
   assert.equal(s.statusOf('a'), 'ready')
 })
+
+test('1대1 선수 고르기: 조와 상관없이 고른 둘만 사대에', () => {
+  const s = createSession({ students: [{ id: 'a', no: 1, name: '가', squad: 'A' }, { id: 'b', no: 2, name: '나', squad: 'A' }, { id: 'c', no: 3, name: '다', squad: 'B' }] })
+  s.setLineup([])
+  s.pick('p1', 'a'); s.pick('p3', 'c')
+  assert.equal(s.isCurrent('a'), false)
+  assert.deepEqual(s.pads(), [])
+  s.setLineup(['c', 'a'])
+  assert.equal(s.isCurrent('c'), true)
+  assert.deepEqual(s.pads().map((p) => [p.pad, p.sid, p.status]), [[1, 'c', 'zeroing'], [2, 'a', 'zeroing']])
+  s.setZeroing('c', false); s.setZeroing('a', false)
+  assert.deepEqual(s.turnOrder(), ['c', 'a'])
+  s.setLineup(null)   // 조 모드로 돌아감
+  assert.equal(s.isCurrent('a'), true)
+})
+
+test('선수를 한 명 바꿔도 남은 선수의 영점은 그대로', () => {
+  const s = createSession({ students: [{ id: 'a', no: 1, name: '가', squad: 'A' }, { id: 'b', no: 2, name: '나', squad: 'A' }, { id: 'c', no: 3, name: '다', squad: 'A' }] })
+  s.setLineup(['a', 'b']); s.pick('p1', 'a'); s.pick('p2', 'b'); s.pick('p3', 'c'); s.setZeroing('a', false)
+  s.setLineup(['a', 'c'])
+  assert.equal(s.statusOf('a'), 'ready')
+  assert.equal(s.statusOf('c'), 'zeroing')
+  assert.equal(s.statusOf('b'), null)
+})
