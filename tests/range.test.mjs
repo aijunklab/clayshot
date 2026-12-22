@@ -185,12 +185,12 @@ test('zero view hides the crosshair and shows target and impacts', () => {
   const r = createRange(ctx, cam, assets)
   r.setZeroView({ targets: [{ px: 300, py: 300 }, { px: 500, py: 300 }], current: 1, marks: [{ px: 520, py: 310 }] })
   ctx.calls.length = 0; r.tick(16)
-  assert.ok(!ctx.calls.some((c) => c[0] === 'arc' && c[3] === 34), 'no crosshair ring')
+  assert.ok(!ctx.calls.some((c) => c[0] === 'arc' && c[3] === r.reticleRadius()), 'no crosshair ring')
   assert.ok(ctx.calls.some((c) => c[0] === 'arc' && c[1] === 500 && c[2] === 300), 'target')
   assert.ok(ctx.calls.some((c) => c[0] === 'arc' && c[1] === 300 && c[2] === 300), 'already shot target stays for comparison')
   assert.ok(ctx.calls.some((c) => c[0] === 'arc' && c[1] === 520 && c[2] === 310), 'impact')
   r.setZeroView(null); ctx.calls.length = 0; r.tick(32)
-  assert.ok(ctx.calls.some((c) => c[0] === 'arc' && c[3] === 34), 'crosshair back')
+  assert.ok(ctx.calls.some((c) => c[0] === 'arc' && c[3] === r.reticleRadius()), 'crosshair back')
 })
 
 test('hitBox 0 judges by the real clay size even without lead', () => {
@@ -200,4 +200,13 @@ test('hitBox 0 judges by the real clay size even without lead', () => {
   const off = 0.45 * Math.max(50, (cam.lensMm / cam.sensorMm) * 1920 * 0.11 * 20 / p.depth) * 1.2
   r.setAim({ u: (p.px + off) / 960 - 1, v: 1 - p.py / 540 })
   assert.equal(r.fire().hit, false)
+})
+
+test('조준 원은 산탄 범위만큼: 쉬울수록 크고 너무 작아지지 않는다', () => {
+  const r = createRange(fakeCtx(), cam, assets, { patternScale: 1 })
+  const one = r.reticleRadius()
+  r.setOptions({ patternScale: 1.8 })
+  assert.ok(r.reticleRadius() > one)
+  r.setOptions({ patternScale: 0.01 })
+  assert.equal(r.reticleRadius(), 28)
 })

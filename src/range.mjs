@@ -121,13 +121,21 @@ export function createRange(ctx, cam, assets, opts = {}) {
     }
     ctx.globalAlpha = 1
     if (zeroView) return   // 영점사격 중에는 조준점을 숨긴다: 화면을 보고 맞추면 영점이 안 된다
-    const { px, py } = aimPxOf()
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3
-    ctx.beginPath(); ctx.arc(px, py, 34, 0, Math.PI * 2)
-    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { ctx.moveTo(px + dx * 24, py + dy * 24); ctx.lineTo(px + dx * 48, py + dy * 48) }
-    ctx.stroke()
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI * 2); ctx.fill()
+    // 조준 표시: 원(= 산탄이 퍼지는 범위) + 바깥 눈금 4개 + 가운데 점. 멀리서도 보이게 검은 테두리를 먼저 깐다
+    const { px, py } = aimPxOf(), R = reticleRadius()
+    const shape = () => {
+      ctx.beginPath(); ctx.arc(px, py, R, 0, Math.PI * 2)
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { ctx.moveTo(px + dx * R * 0.73, py + dy * R * 0.73); ctx.lineTo(px + dx * R * 1.4, py + dy * R * 1.4) }
+    }
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 10; shape(); ctx.stroke()
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; shape(); ctx.stroke()
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill()
   }
+
+  // 실제로 맞는 범위: 산탄 원(각도로는 거리와 무관) + 크게 그린 클레이 중 명중으로 쳐 주는 몫(가장 작게 그릴 때 기준)
+  function reticleRadius() { return Math.max(28, f * 0.0125 * options.patternScale + (options.lead ? 0 : options.hitBox * drawnSize({ depth: Infinity }) / 2)) }
 
   function aimPxOf() {
     const c = clampToScreen(aim)
@@ -135,6 +143,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
   }
 
   return {
+    reticleRadius,
     setOptions: (o) => { options = { ...options, ...o } },
     setAim: (a) => { aim = a },
     aimPx: aimPxOf,
