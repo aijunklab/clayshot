@@ -21,7 +21,7 @@ if (local) window.__range = range   // 개발용: 자동 점검 스크립트가 
 let sound = null
 
 // 설정
-const fields = { sW: 'widthM', sD: 'distanceM', sQ: 'pullDelay', sH: 'holdCheck', sZ: 'zeroOnly' }
+const fields = { sW: 'widthM', sD: 'distanceM', sQ: 'pullDelay', sH: 'holdCheck' }
 // 연습 난이도: 첫 화면 버튼, 왼쪽 위 이름표(눌러서 다음 단계), 키보드 1·2·3. 첫 화면이 닫힌 뒤에도 바꿀 수 있게
 const LEVEL_KEYS = Object.keys(LEVELS)
 function setLevel(level) {
@@ -34,6 +34,8 @@ $('levels').addEventListener('click', (e) => e.target.dataset.level && setLevel(
 $('tag').addEventListener('click', () => setLevel(LEVEL_KEYS[(LEVEL_KEYS.indexOf(settings.level) + 1) % 3]))
 addEventListener('keydown', (e) => { const i = '123'.indexOf(e.key); if (i >= 0) setLevel(LEVEL_KEYS[i]) })
 setLevel(settings.level)
+$('sZ').checked = settings.mode === 'zero'
+$('sZ').addEventListener('change', () => { settings = { ...settings, mode: $('sZ').checked ? 'zero' : 'practice' }; localStorage.setItem(SETTINGS, JSON.stringify(settings)) })
 for (const [id, key] of Object.entries(fields)) {
   const el = $(id)
   if (el.type === 'checkbox') el.checked = settings[key]; else el.value = settings[key]
@@ -91,12 +93,12 @@ function zeroShot() {
   if (fit.ok) {
     zeroFit = fit; bestGroup = Math.min(bestGroup, cm)
     callout(`영점 완료, 탄착군 ${cm}cm`, 'hit', 2400)
-    if (settings.zeroOnly) $('total').innerHTML = `${cm}<small>cm 최고 ${bestGroup}cm</small>`
+    if (settings.mode === 'zero') $('total').innerHTML = `${cm}<small>cm 최고 ${bestGroup}cm</small>`
   } else callout(Number.isFinite(cm) ? `탄착이 ${cm}cm로 흩어졌어요. 영점 다시` : '영점 다시', 'miss', 2400)
   setTimeout(() => {
     zeroing = null; range.setZeroView(null)
     if (!fit.ok) link.send(shooter, { t: 'state', phase: 'calib' })
-    else if (settings.zeroOnly) startZero()
+    else if (settings.mode === 'zero') startZero()
     else link.send(shooter, { t: 'state', phase: 'aim' })
   }, 2400)
 }
@@ -111,7 +113,7 @@ const link = hostLink({
     if (m.t === 'aim') { lastRaw = aimFilter.feed(m, performance.now()); range.setAim(anglesToScreen(toScreenAngles(lastRaw), geo)) }
     else if (m.t === 'calib') { aimFilter.reset(); startZero() }
     else if (m.t === 'fire' && zeroing) zeroShot()
-    else if ((zeroing || settings.zeroOnly) && m.t === 'ready') return   // 영점사격 중엔 클레이를 부르지 않는다
+    else if ((zeroing || settings.mode === 'zero') && m.t === 'ready') return   // 영점사격 중엔 클레이를 부르지 않는다
     else if (m.t === 'ready' && !range.flying() && !pulling && settings.holdCheck && !range.nearHold()) {
       // 실제 사수처럼 트랩하우스 위에 총을 대야 콜이 된다
       callout('트랩하우스 위에 대고 멈추세요', 'miss', 1600)

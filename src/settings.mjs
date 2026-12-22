@@ -8,7 +8,10 @@ export const LEVELS = Object.freeze({
 const levelValues = (k) => { const { label, ...v } = LEVELS[k]; return v }
 export const withLevel = (s, level) => ({ ...s, level, ...levelValues(level) })
 
-export const DEFAULT_SETTINGS = Object.freeze(withLevel({ widthM: 1.4, distanceM: 3.5, pullDelay: 1.15, holdCheck: true, zeroOnly: false }, 'normal'))
+export const DEFAULT_SETTINGS = Object.freeze(withLevel({ widthM: 1.4, distanceM: 3.5, pullDelay: 1.15, holdCheck: true, mode: 'practice', shots: 10, lastClass: null }, 'normal'))
+export const PRACTICE_LEVELS = Object.freeze(Object.keys(LEVELS))
+const MODE_KEYS = ['zero', 'practice', 'stage', 'eval']
+const SHOTS = [5, 10, 15, 25]
 const RANGES = { widthM: [0.5, 10], distanceM: [1, 20], patternScale: [0.5, 2], speed: [20, 35], pullDelay: [0, 3] }
 
 export function sanitizeSettings(raw) {
@@ -22,7 +25,10 @@ export function sanitizeSettings(raw) {
   if (typeof raw.hitBox === 'number' && raw.hitBox >= 0 && raw.hitBox <= 1) s.hitBox = raw.hitBox
   if (Object.hasOwn(LEVELS, raw.level)) s.level = raw.level
   if (typeof raw.holdCheck === 'boolean') s.holdCheck = raw.holdCheck
-  if (typeof raw.zeroOnly === 'boolean') s.zeroOnly = raw.zeroOnly
+  if (MODE_KEYS.includes(raw.mode)) s.mode = raw.mode
+  if (SHOTS.includes(raw.shots)) s.shots = raw.shots
+  const lc = raw.lastClass
+  if (lc && Number.isInteger(lc.grade) && Number.isInteger(lc.cls) && lc.grade >= 1 && lc.grade <= 6 && lc.cls >= 1 && lc.cls <= 30) s.lastClass = { grade: lc.grade, cls: lc.cls }
   return s
 }
 

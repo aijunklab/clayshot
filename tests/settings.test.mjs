@@ -31,10 +31,13 @@ test('hold check is on by default and must be boolean', () => {
   assert.equal(sanitizeSettings({ holdCheck: false }).holdCheck, false)
   assert.equal(sanitizeSettings({ holdCheck: 1 }).holdCheck, true)
 })
-test('zero-only mode is off by default and must be boolean', () => {
-  assert.equal(DEFAULT_SETTINGS.zeroOnly, false)
-  assert.equal(sanitizeSettings({ zeroOnly: true }).zeroOnly, true)
-  assert.equal(sanitizeSettings({ zeroOnly: 'y' }).zeroOnly, false)
+test('수업 모드, 1인당 클레이 수, 지난 반', () => {
+  assert.deepEqual([DEFAULT_SETTINGS.mode, DEFAULT_SETTINGS.shots, DEFAULT_SETTINGS.lastClass], ['practice', 10, null])
+  const s = sanitizeSettings({ mode: 'x', shots: 7, lastClass: { grade: 2, cls: 'a' } })
+  assert.deepEqual([s.mode, s.shots, s.lastClass], ['practice', 10, null])
+  const t = sanitizeSettings({ mode: 'stage', shots: 25, lastClass: { grade: 2, cls: 3 } })
+  assert.deepEqual([t.mode, t.shots, t.lastClass], ['stage', 25, { grade: 2, cls: 3 }])
+  assert.equal('zeroOnly' in DEFAULT_SETTINGS, false)
 })
 test('levels get harder: faster, smaller hit area, lead only on hard', () => {
   const [e, n, h] = ['easy', 'normal', 'hard'].map((k) => LEVELS[k])
