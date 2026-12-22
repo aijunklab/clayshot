@@ -91,6 +91,8 @@ function rosterEditor(ctx) {
     if (!filled().length) out.push('학생 이름을 한 명 이상 넣어 주세요.')
     return out
   }
+  let kSel = null
+  const splitNote = el('p', { class: 'note' })
   const meta = el('div', { class: 'rmeta' }), errs = el('div'), save = el('button', { type: 'button', class: 'pbtn' })
   const refresh = () => {
     const f = filled(), bySq = new Map()
@@ -99,6 +101,10 @@ function rosterEditor(ctx) {
     const pr = problems()
     // 아직 아무것도 안 썼을 땐 빨간 안내를 띄우지 않는다
     errs.replaceChildren(...(f.length ? pr : []).slice(0, 3).map((t) => el('p', { class: 'err', textContent: t })))
+    if (kSel) {
+      const k = Math.min(Number(kSel.value), Math.max(1, f.length)), base = Math.floor(f.length / k), extra = f.length % k
+      splitNote.textContent = f.length ? `${f.length}명을 ${k}개 조로: ${[...SQ.slice(0, k)].map((s, q) => `${s}조 ${base + (q < extra ? 1 : 0)}명`).join(', ')}. 한 조는 한 번에 같이 사대에 서는 학생들이에요.` : '이름을 넣으면 조를 나눌 수 있어요.'
+    }
     save.textContent = ed.cls ? `${ed.grade}학년 ${ed.cls}반 ${f.length}명 저장` : '저장'
     save.disabled = pr.length > 0
     for (const tr of box.querySelectorAll('.rrow')) {
@@ -123,7 +129,7 @@ function rosterEditor(ctx) {
       classes.map(([g, c]) => el('button', { type: 'button', 'aria-pressed': String(ed?.orig === keyOf(g, c)), onclick: () => openClass(g, c) },
         `${g}학년 ${c}반`, el('small', { textContent: `${studentsOf(ctx.getRoster(), g, c).length}명` }))),
       el('button', { type: 'button', class: 'add', 'aria-pressed': String(!!ed && !ed.orig), onclick: () => openClass(null) }, '+ 새 반'))
-    if (!ed) return box.replaceChildren(chips, el('p', { class: 'note', textContent: '위에서 반을 고르거나 새 반을 만드세요.' }))
+    if (!ed) return box.replaceChildren(...[chips, el('p', { class: 'note', textContent: '위에서 반을 고르거나 새 반을 만드세요.' })].filter(Boolean))
     const gradeSel = el('select', { 'aria-label': '학년', onchange: () => { ed.grade = Number(gradeSel.value); refresh() } },
       [1, 2, 3, 4, 5, 6].map((g) => el('option', { value: g, textContent: g, selected: g === ed.grade })))
     const clsIn = el('input', { type: 'number', min: 1, max: 30, value: ed.cls ?? '', placeholder: '반', 'aria-label': '반', oninput: () => { ed.cls = Number(clsIn.value) || null; refresh() } })
@@ -146,13 +152,18 @@ function rosterEditor(ctx) {
       return tr
     }
     ed.rows.forEach((r, i) => tbl.append(makeRow(r, i)))
-    box.replaceChildren(chips,
+    const f0 = filled(), have = new Set(f0.map((r) => r.squad).filter(Boolean)).size
+    kSel = el('select', { 'aria-label': '조 개수', onchange: refresh }, [1, 2, 3, 4, 5, 6].map((k) => el('option', { value: k, textContent: k, selected: k === (have || Math.max(1, Math.ceil(f0.length / 5))) })))
+    const split = (rand) => { const done = autoSquads(filled(), Number(kSel.value), rand); if (done.length) { ed.rows = done; draw() } }
+    box.replaceChildren(...[chips,
       el('div', { class: 'rhead' }, el('label', { class: 'rcls' }, gradeSel, '학년', clsIn, '반'), meta),
       tbl,
-      el('div', { class: 'rtools' },
-        el('button', { type: 'button', class: 'pbtn line', textContent: '번호순 5명씩 조 나누기', onclick: () => { const done = autoSquads(filled()); ed.rows = done.length ? done : ed.rows; draw() } })),
+      el('div', { class: 'rsplit' }, el('span', { textContent: '조 나누기' }), kSel, el('span', { textContent: '개 조로' }),
+        el('button', { type: 'button', class: 'pbtn line', textContent: '번호순으로', title: '1번부터 차례로 A조, B조…', onclick: () => split(null) }),
+        el('button', { type: 'button', class: 'pbtn line', textContent: '랜덤으로', title: '섞어서 고르게', onclick: () => split(Math.random) })),
+      splitNote,
       errs,
-      el('div', { class: 'rfoot' }, save, ed.orig ? el('button', { type: 'button', class: 'rremove', textContent: '이 반 지우기', onclick: removeClass }) : null))
+      el('div', { class: 'rfoot' }, save, ed.orig ? el('button', { type: 'button', class: 'rremove', textContent: '이 반 지우기', onclick: removeClass }) : null)].filter(Boolean))
     refresh()
   }
   save.addEventListener('click', () => {
@@ -160,7 +171,7 @@ function rosterEditor(ctx) {
     const key = keyOf(ed.grade, ed.cls)
     if (key !== ed.orig && studentsOf(ctx.getRoster(), ed.grade, ed.cls).length && !confirm(`이미 있는 ${ed.grade}학년 ${ed.cls}반 명단을 이 명단으로 바꿀까요?`)) return
     // 조를 비워 둔 학생만 번호순 5명씩으로 채운다
-    const f = filled(), auto = autoSquads(f)
+    const f = filled(), auto = autoSquads(f, Number(kSel?.value) || undefined)
     const list = sanitizeRoster(f.map((r, i) => ({ grade: ed.grade, cls: ed.cls, no: r.no, name: r.name, squad: r.squad || auto[i].squad })))
     const kept = ctx.getRoster().filter((s) => keyOf(s.grade, s.cls) !== key && keyOf(s.grade, s.cls) !== ed.orig)
     if (!ctx.setRoster([...kept, ...list])) return

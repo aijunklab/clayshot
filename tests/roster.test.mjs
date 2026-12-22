@@ -45,7 +45,23 @@ test('한 반 명단 칸에 붙여 넣은 줄을 번호·이름·조로 읽는�
   ])
 })
 
-test('조는 번호순으로 5명씩 다시 나눈다', () => {
-  const rows = [6, 1, 2, 3, 4, 5].map((no) => ({ no, name: 'x' + no, squad: 'C' }))
-  assert.deepEqual(autoSquads(rows).map((r) => `${r.no}${r.squad}`), ['6B', '1A', '2A', '3A', '4A', '5A'])
+test('조 개수를 정하면 번호순으로 고르게 나눈다 (앞 조가 1명 더)', () => {
+  const rows = [6, 1, 2, 3, 4, 5, 7].map((no) => ({ no, name: 'x' + no, squad: '' }))
+  assert.deepEqual(autoSquads(rows, 3).map((r) => `${r.no}${r.squad}`), ['6C', '1A', '2A', '3A', '4B', '5B', '7C'])
+})
+
+test('랜덤으로 나눠도 조 인원은 최대 1명 차이, 줄 순서는 그대로', () => {
+  let s = 1
+  const rand = () => (s = (s * 16807) % 2147483647) / 2147483647
+  const rows = Array.from({ length: 13 }, (_, i) => ({ no: i + 1, name: 'x', squad: '' }))
+  const out = autoSquads(rows, 4, rand)
+  assert.deepEqual(out.map((r) => r.no), rows.map((r) => r.no))
+  const size = (q) => out.filter((r) => r.squad === q).length
+  assert.deepEqual(['A', 'B', 'C', 'D'].map(size), [4, 3, 3, 3])
+  assert.notDeepEqual(out.map((r) => r.squad), autoSquads(rows, 4).map((r) => r.squad))
+})
+
+test('조 개수를 안 주면 5명 안팎으로 나눈다', () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({ no: i + 1, name: 'x', squad: '' }))
+  assert.deepEqual([...new Set(autoSquads(rows).map((r) => r.squad))], ['A', 'B', 'C'])
 })

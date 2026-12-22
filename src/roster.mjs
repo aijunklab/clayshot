@@ -72,7 +72,14 @@ export function parseClassLines(text) {
   return out
 }
 
-export function autoSquads(rows) {
-  const rank = new Map([...rows].sort((a, b) => a.no - b.no).map((r, i) => [r, i]))
-  return rows.map((r) => ({ ...r, squad: SQUADS[Math.min(SQUADS.length - 1, Math.floor(rank.get(r) / PER_SQUAD))] }))
+// k개 조로 고르게(앞 조가 1명 더). rand를 주면 섞어서, 없으면 번호순. 줄 순서는 그대로 둔다
+export function autoSquads(rows, k = Math.ceil(rows.length / PER_SQUAD), rand = null) {
+  const n = rows.length
+  k = Math.max(1, Math.min(SQUADS.length, n, Math.round(k) || 1))
+  const order = [...rows].sort((a, b) => a.no - b.no)
+  if (rand) for (let i = n - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]] }
+  const base = Math.floor(n / k), extra = n % k, sq = new Map()
+  let p = 0
+  for (let q = 0; q < k; q++) for (let c = 0; c < base + (q < extra ? 1 : 0); c++) sq.set(order[p++], SQUADS[q])
+  return rows.map((r) => ({ ...r, squad: sq.get(r) }))
 }
