@@ -50,12 +50,6 @@ export function createHomeFx({ stage, hero, floor, shooter, canvas, letters, sou
     later(delay + 1150, () => { busy = false })
   }
 
-  // 처음 접속: 글자가 솟고, 그 위로 클레이가 날아든다
-  function intro() {
-    if (!calm) letters.forEach((el, i) => play(el, [{ transform: 'translateY(6cqw)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 620, delay: i * 70, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'backwards' }))
-    arrive(420)
-  }
-
   function fire() {
     sound()?.shot()
     if (calm) return
@@ -119,5 +113,5 @@ export function createHomeFx({ stage, hero, floor, shooter, canvas, letters, sou
     }
     raf = requestAnimationFrame(tick)
   }
-  return { intro, arrive, fire, shoot, stop }
+  return { arrive, fire, shoot, stop }
 }

@@ -55,7 +55,8 @@ let geo = screenGeometry(settings)
 if (local) window.__range = range   // 개발용: 자동 점검 스크립트가 조준을 대신한다
 let sound = null
 const homeFx = createHomeFx({ stage, hero, floor: $('floor'), shooter: $('shooter'), canvas: $('homeFx'), letters: [...document.querySelectorAll('.title span')], sound: () => sound })
-hero.decode().catch(() => {}).then(() => { stage.classList.remove('pre'); if (stage.dataset.s === 'home') homeFx.intro() })
+// 제목이 기본 글씨체로 번쩍하지 않게 글씨체까지 기다린다. 인터넷이 느려도 1.5초면 연다
+Promise.race([Promise.allSettled([hero.decode(), document.fonts.ready]), new Promise((r) => setTimeout(r, 1500))]).then(() => { stage.classList.remove('pre'); if (stage.dataset.s === 'home') homeFx.arrive(420) })
 $('shooter').addEventListener('click', () => { sound ||= createSound(); sound.unlock(); homeFx.shoot() })
 const practiceOpts = () => { const { label, ...v } = LEVELS[settings.mode === 'team' || settings.mode === 'duel' ? 'normal' : settings.level]; return v }   // 대결은 모두 같은 조건(보통)
 
