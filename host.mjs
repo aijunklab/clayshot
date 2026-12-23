@@ -13,6 +13,7 @@ import { createSession } from './src/session.mjs'
 import { openPanel, closePanel, saveBackup } from './src/host-panels.mjs'
 import { growthOf, prevDayRate } from './src/growth.mjs'
 import { MISS_SHORT, MISS_TIP } from './src/phone-view.mjs'
+import { createSky, tintedBg, pickWeather } from './src/sky.mjs'
 
 const $ = (id) => document.getElementById(id)
 const stage = $('stage'), hero = $('hero')
@@ -36,6 +37,14 @@ function toast(text, ms = 3200) { const t = $('toast'); t.textContent = text; t.
 const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src })
 const [cams, bg, low, mid, high] = await Promise.all([fetch('assets/cams.json').then((r) => r.json()), load('assets/range-3.jpg'), load('assets/clay-low.png'), load('assets/clay-mid.png'), load('assets/clay-high.png')])
 const range = createRange($('cv').getContext('2d'), cams['3'], { bg, clay: { low, mid, high } }, settings)
+const sky = createSky(1920, 1080), tinted = new Map()
+range.setLayer(sky.draw)
+// 사대에 들어갈 때 날씨를 정한다. 평가는 반마다 같은 조건이어야 해서 늘 맑음
+function applyWeather() {
+  const w = settings.mode === 'eval' ? '맑음' : pickWeather(settings.weather)
+  if (!tinted.has(w)) tinted.set(w, tintedBg(bg, w))
+  sky.setWeather(w); range.setBg(tinted.get(w))
+}
 range.setShowAim(false)
 let geo = screenGeometry(settings)
 if (local) window.__range = range   // 개발용: 자동 점검 스크립트가 조준을 대신한다
@@ -51,10 +60,11 @@ function setSettings(next) {
 
 // ---------- 첫 화면 ----------
 let pick = { grade: null, cls: null }
+const chipVal = (v) => (/^\d+$/.test(v) ? Number(v) : v)   // 횟수 칩은 숫자, 날씨 칩은 글자
 function renderHome() {
-  $('modeNow').textContent = modeLabel(settings) + (settings.mode === 'practice' ? ` ${settings.shots}개` : settings.mode === 'eval' ? ` ${settings.evalRounds}라운드 × ${settings.evalClays}개` : settings.mode === 'team' ? ` ${settings.teamClays}개` : settings.mode === 'duel' ? ` ${settings.duelClays}개` : '')
+  $('modeNow').textContent = modeLabel(settings) + (settings.mode === 'practice' ? ` ${settings.shots}개` : settings.mode === 'eval' ? ` ${settings.evalRounds}라운드 × ${settings.evalClays}개` : settings.mode === 'team' ? ` ${settings.teamClays}개` : settings.mode === 'duel' ? ` ${settings.duelClays}개` : '') + (settings.weather !== '맑음' && settings.mode !== 'eval' ? ` · ${settings.weather}` : '')
   for (const o of $('menu').querySelectorAll('[data-show]')) o.hidden = o.dataset.show !== settings.mode
-  for (const c of $('menu').querySelectorAll('[data-v]')) c.setAttribute('aria-pressed', String(settings[c.parentNode.dataset.set] === Number(c.dataset.v)))
+  for (const c of $('menu').querySelectorAll('[data-v]')) c.setAttribute('aria-pressed', String(settings[c.parentNode.dataset.set] === chipVal(c.dataset.v)))
   for (const b of $('menu').querySelectorAll('[data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === settings.mode && (!b.dataset.level || b.dataset.level === settings.level)))
   // 백업 안 한 기록이 있으면 첫 화면에서 알린다(기록은 이 컴퓨터에만 있다)
   const bkAt = Number(localStorage.getItem('clayshot-backup-at')) || 0, fresh = records.filter((r) => r.at > bkAt).length
@@ -100,7 +110,7 @@ for (const c of menu.querySelectorAll('.chips')) c.replaceChildren(...c.dataset.
 }))
 menu.addEventListener('click', (e) => {
   const c = e.target.closest('[data-v]')
-  if (c) return setSettings(sanitizeSettings({ ...settings, [c.parentNode.dataset.set]: Number(c.dataset.v) }))
+  if (c) return setSettings(sanitizeSettings({ ...settings, [c.parentNode.dataset.set]: chipVal(c.dataset.v) }))
   const b = e.target.closest('[data-mode]')
   if (!b) return
   setSettings({ ...settings, mode: b.dataset.mode, ...(b.dataset.level ? { level: b.dataset.level } : {}) })
@@ -129,6 +139,8 @@ let lastRaw = { yaw: 0, pitch: 0 }, aimOwner = null, snapNext = true
 const zeroFits = new Map(), bestGroup = new Map()
 let zeroQueue = [], zeroing = null, game = null, pulling = false, lastResult = new Map()
 const duelAim = new Map()   // 1대1: 학생별 조준 필터
+const guessPts = new Map()   // 관전 예측 점수: 이번 수업에만(저장 안 함)
+let guess = null             // { of: 사수, votes: Map(학생 → 맞힌다?), open }
 const doneSquads = new Set()   // 이번 수업에 다 쏜 조(사대 화면 진행 줄)
 let padsSince = 0              // 지금 조가 사대에 불린 시각: 오래 안 들어온 학생 표시
 const squadAvg = new Map()   // 이번 수업 스테이지 조 대항: 조 → 평균 점수(인원이 달라 평균)
@@ -163,6 +175,7 @@ function onMessage(id, raw) {
   }
   const sid = session.studentOf(id)?.id
   if (!sid) return
+  if (m.t === 'g') { if (guess?.open && guess.of !== sid && !game?.order.includes(sid)) guess.votes.set(sid, m.v); return }
   if (m.t === 'cv') { if (game?.coach?.by === sid) game.coach.v = settings.coachItems.map((_, i) => m.v[i] ?? true); return }
   if (m.t === 'unpick') {
     // 이번 조 사격에 들어간 학생은 기록이 섞이니 교사만 뺄 수 있다
@@ -222,7 +235,7 @@ function rejoined(sid) {
   send(sid, { t: 'state', phase: 'calib' })
   renderLobby(); renderCard()
 }
-function endTurn() { game.active = null; game.turnOpen = false; aimOwner = null; range.setShowAim(false) }
+function endTurn() { guess = null; game.active = null; game.turnOpen = false; aimOwner = null; range.setShowAim(false) }
 function cancelZero() {
   if (!zeroing) return
   zeroing = null; range.setZeroView(null); aimOwner = game?.active ?? null
@@ -295,7 +308,7 @@ function enterLobby() {
   session = createSession({ students: list })
   if (settings.mode === 'duel') session.setLineup([])   // 1대1은 조 대신 교사가 고른 두 명
   clsLabel = `${pick.grade}학년 ${pick.cls}반`
-  zeroFits.clear(); bestGroup.clear(); zeroQueue = []; zeroing = null; game = null; lastResult = new Map(); squadAvg.clear(); doneSquads.clear(); padsSince = Date.now()
+  zeroFits.clear(); bestGroup.clear(); zeroQueue = []; zeroing = null; game = null; lastResult = new Map(); squadAvg.clear(); doneSquads.clear(); padsSince = Date.now(); guessPts.clear(); guess = null
   const code = String(Math.floor(100000 + Math.random() * 900000))
   const phoneUrl = new URL(`phone.html${local ? '?local' : ''}#${code}`, location.href).href
   const qr = qrcode(0, 'M'); qr.addData(phoneUrl); qr.make()
@@ -310,7 +323,7 @@ function enterLobby() {
   $('modeNote').textContent = `${clsLabel}, ${modeLabel(settings)} 모드`
   link = hostLink({ code, signal, onPeer: (id) => { const st = session.studentOf(id); if (!st) return sendRoster(id); rejoined(st.id); sendSeat(id) }, onMessage })
   if (local) window.__host = { code, session: () => session, game: () => game, banner }
-  range.setOptions(practiceOpts())
+  range.setOptions(practiceOpts()); applyWeather()
   // 큰 클레이가 돌며 작아져 트랩하우스 안으로 들어가고, 그 자리에 사격장이 열린다
   const s = stage.getBoundingClientRect(), h = hero.getBoundingClientRect()
   const dx = s.left + s.width * 0.5 - (h.left + h.width / 2), dy = s.top + s.height * 0.355 - (h.top + h.height / 2)
@@ -504,6 +517,7 @@ function beginTurn(sid) {
   // 영점을 다시 맞춰야 하는 학생 폰은 그대로 둔다(대기로 바꾸면 영점을 못 맞춘다)
   for (const o of game.order) if (o !== sid && ['ready', 'done'].includes(session.statusOf(o))) send(o, { t: 'state', phase: 'wait' })
   if (game.coach?.of !== sid) { commitCoach(); assignCoach(sid) }
+  if (settings.mode !== 'zero') openGuess(sid)
   $('pillTurn').textContent = `${padOf(sid)}번 사대 차례`
   renderCard()
   if (settings.mode === 'zero') { range.setShowAim(false); return startZero(sid) }
@@ -513,6 +527,33 @@ function beginTurn(sid) {
 }
 
 // 다음 차례 학생이 지금 쏘는 친구를 체크한다(영점사격 모드, 혼자 남았을 때, 항목이 없을 때는 없음)
+// 관전 예측: 이번 조가 아닌, 들어와 있는 학생들(코치 맡은 학생 빼고)이 폰으로 고른다. 큰 화면엔 띄우지 않는다
+function guessers() {
+  return studentsOf(roster, pick.grade, pick.cls).map((s) => s.id).filter((id) => session.peerOf(id) && !game.order.includes(id) && id !== game.coach?.by)
+}
+function openGuess(sid) {
+  if (!game || game.duel) return
+  guess = { of: sid, votes: new Map(), open: true }
+  for (const g of guessers()) send(g, { t: 'guess', name: nameOf(sid), pad: padOf(sid), pts: guessPts.get(g) ?? 0 })
+}
+function closeGuess() {
+  if (!guess?.open) return
+  guess.open = false
+  for (const g of guessers()) send(g, { t: 'gclose' })
+}
+function settleGuess(hit) {
+  const g = guess
+  guess = null
+  if (!g) return
+  let right = 0
+  for (const [sid, v] of g.votes) if (v === hit) { right++; guessPts.set(sid, (guessPts.get(sid) ?? 0) + 10) }
+  const top = [...guessPts].sort((a, b) => b[1] - a[1])[0]
+  for (const s of guessers()) {
+    const v = g.votes.get(s)
+    send(s, { t: 'gres', name: nameOf(g.of), hit, ok: v === undefined ? null : v === hit, pts: guessPts.get(s) ?? 0, right, n: g.votes.size, ...(top ? { top: nameOf(top[0]), tp: top[1] } : {}) })
+  }
+}
+
 function assignCoach(sid) {
   const items = settings.coachItems
   if (!items.length || settings.mode === 'zero') return
@@ -549,6 +590,7 @@ function callFor(sid) {
     pulling = false
     if (game !== g || game.active !== sid || range.flying() || zeroing || session.statusOf(sid) !== 'ready') return
     range.launch(dir, Math.random, performance.now())
+    closeGuess()
     sound?.toss()
     send(sid, { t: 'state', phase: 'flying' })
   }, Math.max(0, settings.pullDelay + (Math.random() - 0.5) * 0.7) * 1000)
@@ -560,9 +602,11 @@ range.onResolve((r) => {
   const sid = game.active, p = game.per.get(sid)
   game.busy = true; game.turnOpen = false
   if (game.voidClay) {
+    guess = null
     callout('연결이 끊겨 이 클레이는 무효예요', '', 1800)
   } else {
     const first = r.hit && game.shotsThisClay === 1, scoreBefore = p.run.state().score
+    settleGuess(r.hit)
     p.clays++; p.res.push(r.hit)
     if (r.hit) { p.hits++; if (first) p.first++ }
     const ri = game.round - 1

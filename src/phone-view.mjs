@@ -8,7 +8,9 @@ export const MISS_TIP = {
 
 const TINT_KO = { blue: '파랑', red: '빨강' }
 
-export function phoneView({ phase, shotsLeft = 2, result, seat, lv, coach, tint, asking } = {}) {
+export function phoneView({ phase, shotsLeft = 2, result, seat, lv, coach, tint, asking, guess, gres } = {}) {
+  if (phase === 'guess' && guess) return { title: `${guess.pad}번 ${guess.name}, 맞힐까?`, body: guess.closed ? (guess.v === undefined ? '클레이가 날아갔어요. 이번엔 못 골랐어요.' : '날아가요! 결과를 기다려요.') : guess.v === undefined ? '클레이가 나가기 전에 골라요. 맞히면 +10점.' : '골랐어요. 클레이가 나가기 전엔 바꿀 수 있어요.' }
+  if (phase === 'gres' && gres) return { title: gres.ok === true ? '예측 성공! +10' : gres.ok === false ? '아쉬워요' : '이번엔 안 골랐어요', body: `${gres.name} ${gres.hit ? '명중' : '실중'}. ${gres.n}명 중 ${gres.right}명이 맞혔어요.` }
   if (phase === 'pick' && asking) return { title: '허락 기다리는 중', body: '큰 화면에서 선생님이 [허락]을 누르면 이어서 쏠 수 있어요.' }
   // 1대1: 내 조준점 색을 먼저 알려 준다
   if (tint && phase === 'pull') return { title: `내 조준점은 ${TINT_KO[tint]}`, body: '곧 클레이가 나가요. 먼저 맞히면 1점, 1발이에요.' }

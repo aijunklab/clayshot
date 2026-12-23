@@ -28,6 +28,12 @@ const shapes = {
   me: (m) => (m.coach === undefined || str(m.coach, 60)) && str(m.head, 30) && str(m.big, 8) && str(m.sub, 60) && Array.isArray(m.days) && m.days.length <= 20 && m.days.every(dayItem) && Array.isArray(m.bests) && m.bests.length <= 3 && m.bests.every(bestItem) &&
     { ...(m.coach ? { coach: m.coach } : {}), head: m.head, big: m.big, sub: m.sub, days: m.days.map(({ d, r, l }) => ({ d, r, l })), bests: m.bests.map(({ k, v, d }) => ({ k, v, d })) },
   unpick: () => ({}),
+  // 관전 예측: 기다리는 학생이 지금 사수가 맞힐지 고른다(점수는 이번 수업에만, 저장 안 함)
+  guess: (m) => str(m.name, 20) && Number.isInteger(m.pad) && m.pad >= 1 && m.pad <= 6 && Number.isInteger(m.pts) && m.pts >= 0 && m.pts <= 99990 && { name: m.name, pad: m.pad, pts: m.pts },
+  gclose: () => ({}),
+  g: (m) => typeof m.v === 'boolean' && { v: m.v },
+  gres: (m) => str(m.name, 20) && typeof m.hit === 'boolean' && (m.ok === null || typeof m.ok === 'boolean') && [m.pts, m.right, m.n].every((x) => Number.isInteger(x) && x >= 0 && x <= 99990) && (m.top === undefined || (str(m.top, 20) && Number.isInteger(m.tp) && m.tp >= 0 && m.tp <= 99990)) &&
+    { name: m.name, hit: m.hit, ok: m.ok, pts: m.pts, right: m.right, n: m.n, ...(m.top ? { top: m.top, tp: m.tp } : {}) },
   stage: (m) => Number.isInteger(m.n) && m.n >= 1 && m.n <= 10 && typeof m.ok === 'boolean' && { n: m.n, ok: m.ok },
   // 1대1: shots = 클레이당 발 수, tint = 내 조준점 색
   state: (m) => PHASES.includes(m.phase) && (m.shots === undefined || [1, 2].includes(m.shots)) && (m.tint === undefined || TINTS.includes(m.tint)) &&

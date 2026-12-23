@@ -55,3 +55,11 @@ test('1대1: 폰에 내 조준점 색', () => {
   assert.equal(phoneView({ phase: 'pull', tint: 'red' }).title, '내 조준점은 빨강')
   assert.match(phoneView({ phase: 'flying', tint: 'blue', shotsLeft: 1 }).body, /파랑.*1발/)
 })
+
+test('관전 예측 화면', () => {
+  const g = { name: '김서준', pad: 1, pts: 30 }
+  assert.equal(phoneView({ phase: 'guess', guess: g }).title, '1번 김서준, 맞힐까?')
+  assert.match(phoneView({ phase: 'guess', guess: { ...g, closed: true } }).body, /못 골랐어요/)
+  assert.equal(phoneView({ phase: 'gres', gres: { name: '김서준', hit: true, ok: true, pts: 40, right: 3, n: 5 } }).title, '예측 성공! +10')
+  assert.match(phoneView({ phase: 'gres', gres: { name: '김서준', hit: false, ok: null, pts: 0, right: 3, n: 5 } }).body, /5명 중 3명/)
+})

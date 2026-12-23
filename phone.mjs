@@ -35,6 +35,17 @@ function render() {
   $('names').hidden = state.phase !== 'pick'
   $('me').hidden = state.phase !== 'me'
   $('coach').hidden = state.phase !== 'coach'
+  // 관전 예측
+  const gp = state.phase === 'guess' ? state.guess : state.phase === 'gres' ? state.gres : null
+  $('guess').hidden = state.phase !== 'guess'
+  $('gscore').hidden = !gp
+  $('app').classList.toggle('gok', state.phase === 'gres' && state.gres?.ok === true)
+  if (gp) {
+    $('gPts').textContent = `${gp.pts}점`
+    $('gTopRow').hidden = !state.gres?.top || state.phase !== 'gres'
+    $('gTop').textContent = state.gres?.top ? `${state.gres.top} ${state.gres.tp}점` : ''
+  }
+  if (state.phase === 'guess') for (const b of $('guess').querySelectorAll('button')) { b.setAttribute('aria-pressed', String(state.guess.v === (b.dataset.v === '1'))); b.disabled = !!state.guess.closed }
   // 영점을 맞추기 전까지만 이름을 되돌릴 수 있다(그 뒤엔 기록이 섞이니 선생님이 사대 칸에서 뺀다)
   $('namebox').hidden = !(['wait', 'turn'].includes(state.phase) && state.seat && !center)
   $('myName').textContent = state.seat?.name ?? ''
@@ -76,6 +87,10 @@ const makeLink = () => phoneLink({
     else if (m.t === 'state' && m.phase === 'flying') go('flying', { shotsLeft: m.shots ?? 2, result: null, tint: m.tint ?? null })
     else if (m.t === 'stage') { state.lv = m; navigator.vibrate?.(m.ok ? [60, 60, 60, 60, 200] : [300]); state.phase === 'result' ? render() : go('result') }
     else if (m.t === 'coach') showCoach(m)
+    // 관전 예측은 사대에 선 폰(내 차례 준비 중)은 건드리지 않는다
+    else if (m.t === 'guess' && !SEATED.includes(state.phase) && state.phase !== 'coach') go('guess', { guess: { ...m, v: undefined, closed: false } })
+    else if (m.t === 'gclose' && state.phase === 'guess') { state.guess.closed = true; render() }
+    else if (m.t === 'gres' && ['guess', 'gres'].includes(state.phase)) { if (m.ok) navigator.vibrate?.([40, 40, 40]); go('gres', { gres: m }) }
     else if (m.t === 'me') { clearTimeout(resultTimer); showMe(m) }
     else if (m.t === 'result') {
       if (m.hit) navigator.vibrate?.([30, 40, 80])
@@ -136,6 +151,13 @@ $('action').addEventListener('click', () => {
   if (state.phase === 'turn') standOnPad()
   else if (state.phase === 'calib' && forward) { center = forward; link.send({ t: 'calib' }); gesture.reset(); go('zero', { shotsLeft: 3 }) }
   else if (state.phase === 'aim') link.send({ t: 'ready' })
+})
+$('guess').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]')
+  if (!b || state.guess?.closed) return
+  state.guess.v = b.dataset.v === '1'
+  link.send({ t: 'g', v: state.guess.v })
+  render()
 })
 $('names').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-id]')

@@ -86,3 +86,10 @@ test('judgeShot reports pattern radius and distance for the on-screen ring', () 
   assert.ok(Math.abs(r.dist - Math.hypot(...sub(now, cam3.pos))) < 1e-9)
   assert.ok(Math.abs(r.patternR - 0.0125 * r.dist * 1.5) < 1e-9)
 })
+
+test('바람은 클레이를 옆으로 민다', () => {
+  const r = () => 0.5
+  const calm = clayAt(launchClay({ dir: 'center', rand: r }), 1.5).pos[0]
+  const windy = clayAt(launchClay({ dir: 'center', rand: r, wind: 2 }), 1.5).pos[0]
+  assert.ok(windy - calm > 1.5, `밀린 거리 ${windy - calm}`)
+})

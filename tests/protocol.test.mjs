@@ -83,3 +83,12 @@ test('state: 1대1이면 발 수와 내 조준점 색이 붙는다', () => {
   assert.equal(sanitizeMessage({ t: 'state', phase: 'flying', tint: 'pink' }), null)
   assert.equal(sanitizeMessage({ t: 'state', phase: 'flying', shots: 3 }), null)
 })
+
+test('관전 예측 메시지', () => {
+  assert.deepEqual(sanitizeMessage({ t: 'g', v: true, x: 1 }), { t: 'g', v: true })
+  assert.equal(sanitizeMessage({ t: 'g', v: 'yes' }), null)
+  assert.deepEqual(sanitizeMessage({ t: 'guess', name: '김서준', pad: 1, pts: 30 }), { t: 'guess', name: '김서준', pad: 1, pts: 30 })
+  assert.equal(sanitizeMessage({ t: 'guess', name: '김서준', pad: 9, pts: 30 }), null)
+  assert.deepEqual(sanitizeMessage({ t: 'gres', name: '김', hit: true, ok: null, pts: 0, right: 3, n: 5 }), { t: 'gres', name: '김', hit: true, ok: null, pts: 0, right: 3, n: 5 })
+  assert.equal(sanitizeMessage({ t: 'gres', name: '김', hit: true, ok: 1, pts: 0, right: 3, n: 5 }), null)
+})

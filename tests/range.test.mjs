@@ -297,3 +297,10 @@ test('1대1: 0.2초 안에 둘 다 맞히면 무승부, 둘 다 빗나가면 아
   miss.fire(0); miss.fire(1)
   assert.deepEqual(g2.at(-1).by, [])
 })
+
+test('바람: 설정에 있을 때만 불고 세기는 60~100%', () => {
+  const r = createRange(fakeCtx(), cam, assets)
+  r.setOptions({ wind: 2 }); const w = Math.abs(r.wind())
+  assert.ok(w >= 1.2 && w <= 2, `${w}`)
+  r.setOptions({ speed: 30 }); assert.equal(r.wind(), 0)
+})

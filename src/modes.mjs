@@ -18,11 +18,12 @@ const STAGES = [
   { speed: 26, patternScale: 1.4, hitBox: 0.5, lead: false, pass: 3 },
   { speed: LEVELS.normal.speed, patternScale: LEVELS.normal.patternScale, hitBox: LEVELS.normal.hitBox, lead: false, pass: 3 },
   { speed: 30, patternScale: 1.05, hitBox: 0.12, lead: false, pass: 3 },
-  { speed: 30, patternScale: 1.2, hitBox: 0, lead: true, pass: 3 },   // 리드가 처음 나오는 단계: 속도는 살짝 늦춘다
-  { speed: 32, patternScale: 1.1, hitBox: 0, lead: true, pass: 3 },
-  { speed: 34, patternScale: 1, hitBox: 0, lead: true, pass: 4 },
-  { speed: 36, patternScale: 0.95, hitBox: 0, lead: true, pass: 4 },
-  { speed: 38, patternScale: 0.9, hitBox: 0, lead: true, pass: 4 },
+  // 6단계부터 바람(옆으로 미는 가속도 m/s², 클레이마다 방향이 바뀐다): 깃발을 읽는 과제
+  { speed: 30, patternScale: 1.2, hitBox: 0, lead: true, pass: 3, wind: 0.5 },   // 리드가 처음 나오는 단계: 속도는 살짝 늦춘다
+  { speed: 32, patternScale: 1.1, hitBox: 0, lead: true, pass: 3, wind: 0.9 },
+  { speed: 34, patternScale: 1, hitBox: 0, lead: true, pass: 4, wind: 1.3 },
+  { speed: 36, patternScale: 0.95, hitBox: 0, lead: true, pass: 4, wind: 1.7 },
+  { speed: 38, patternScale: 0.9, hitBox: 0, lead: true, pass: 4, wind: 2 },
 ]
 const stageRow = (n) => STAGES[Math.min(STAGES.length, Math.max(1, n)) - 1]
 export const stagePass = (n) => stageRow(n).pass

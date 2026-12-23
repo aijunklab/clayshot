@@ -67,6 +67,15 @@
   .codeForm > * { width: 100%; min-width: 0; box-sizing: border-box; margin: 0; }
   .codeForm input { font: inherit; font-size: 34px; font-weight: 800; letter-spacing: .2em; text-align: center; padding: 14px; border: 2px solid #ddd; border-radius: 12px; }
   #names button.taken { opacity: .45; }
+  .guess { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 22px; }
+  .guess button { min-height: 130px; border-radius: 18px; background: #fff; color: var(--ink); font-size: 22px; font-weight: 800; box-shadow: inset 0 0 0 3px var(--ink); display: grid; place-content: center; gap: 6px; }
+  .guess button i { font-style: normal; font-size: 40px; line-height: 1; }
+  .guess button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .guess button:disabled:not([aria-pressed="true"]) { opacity: .35; }
+  .gscore { display: grid; gap: 8px; margin-top: 18px; }
+  .gscore div { display: flex; justify-content: space-between; background: var(--soft); border-radius: 12px; padding: 12px 14px; font-size: 16px; font-weight: 700; color: var(--ink); }
+  .gscore div[hidden] { display: none; }
+  .app.gok h1 { color: #2f7a3e; }
   .flash { animation: flash .12s ease-out; }
   @keyframes flash { from { background: #fff; } }
 </style>
@@ -85,6 +94,8 @@
     <div class="names" id="names" hidden></div>
     <div class="namebox" id="namebox" hidden><span id="myName"></span><button type="button" id="notMe">내 이름이 아니에요</button></div>
     <div class="coach" id="coach" hidden></div>
+    <div class="guess" id="guess" hidden><button type="button" data-v="1"><i>⭕</i>맞힌다</button><button type="button" data-v="0"><i>❌</i>놓친다</button></div>
+    <div class="gscore" id="gscore" hidden><div><span>내 예측 점수</span><b id="gPts"></b></div><div id="gTopRow"><span>지금 1위</span><b id="gTop"></b></div></div>
     <div class="me" id="me" hidden>
       <div class="who" id="meHead"></div>
       <div class="big" id="meBig"></div>

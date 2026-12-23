@@ -18,6 +18,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
   const f = (cam.lensMm / cam.sensorMm) * W
   let options = { lead: true, patternScale: 1, speed: 30, hitBox: 0, ...opts }
   let clay = null, simT = 0, lastMs = null, shots = 0, resolved = true, slowUntil = 0
+  let bgImg = assets.bg, layer = null, windNow = 0   // 날씨로 보정한 배경, 분위기 층(sky.mjs), 이번 클레이 바람
   // 조준점마다 aim(그리기·판정용, 매 장면 target을 따라감)과 target(폰이 마지막으로 보낸 값). 1대1이면 둘
   let aims = [{ aim: { u: 0, v: 0 }, target: null }]
   let shotsEach = 2, used = [0], duelHit = null   // duelHit: 1대1에서 먼저 맞힌 순간. 0.2초 안에 상대도 맞히면 무승부
@@ -62,7 +63,8 @@ export function createRange(ctx, cam, assets, opts = {}) {
 
   function draw() {
     ctx.clearRect(0, 0, W, H)
-    ctx.drawImage(assets.bg, 0, 0, W, H)
+    ctx.drawImage(bgImg, 0, 0, W, H)
+    layer?.(ctx, lastMs ?? 0, windNow)
     if (clay && !resolved && !duelHit) {
       const { pos, alive } = clayAt(clay, simT)
       const p = alive && project(cam, pos)
@@ -180,7 +182,11 @@ export function createRange(ctx, cam, assets, opts = {}) {
   return {
     reticleRadius,
     setShowAim: (b) => { showAim = b },
-    setOptions: (o) => { options = { ...options, ...o } },
+    // 바람은 클레이마다 방향과 세기가 조금씩 바뀐다(차례가 시작될 때 정해져 깃발로 미리 보인다)
+    setOptions: (o) => { options = { ...options, ...o }; windNow = o.wind ? (Math.random() < 0.5 ? -1 : 1) * o.wind * (0.6 + 0.4 * Math.random()) : 0 },
+    setBg: (img) => { bgImg = img },
+    setLayer: (fn) => { layer = fn },
+    wind: () => windNow,
     setAim: (a, k = 0) => { aims[k].aim = a; aims[k].target = null },
     steerAim: (a, k = 0) => { aims[k].target = a },
     // 1대1: 조준점 n개, 클레이 하나에 각자 each발
@@ -197,7 +203,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
     onResolve: (cb) => resolveCbs.push(cb),
     launch(dir, rand = Math.random, tMs = lastMs ?? 0) {
       if (clay && !resolved) return   // 날고 있는 클레이가 있으면 새로 던지지 않는다 (콜이 두 번 와도 한 번만)
-      clay = launchClay({ dir, rand, speed: options.speed })
+      clay = launchClay({ dir, rand, speed: options.speed, wind: windNow })
       simT = 0; lastMs = tMs; shots = 0; resolved = false; used = aims.map(() => 0); duelHit = null
       // 지붕에서 튀어나오는 순간이 보이게 흙먼지를 일으킨다
       const roof = project(cam, ROOF)

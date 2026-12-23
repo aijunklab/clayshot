@@ -17,18 +17,19 @@ const norm = (a) => mul(a, 1 / len(a))
 
 const SPREAD = { center: [-10, 10], left: [-35, -10], right: [10, 35] }
 
-export function launchClay({ dir, rand, speed = 30 }) {
+// wind: 옆(x)으로 미는 가속도(m/s²). 스테이지 높은 단계에서만 0이 아니다
+export function launchClay({ dir, rand, speed = 30, wind = 0 }) {
   const [lo, hi] = SPREAD[dir]
   const th = (lo + rand() * (hi - lo)) * rad
   const el = (8 + rand() * 4) * rad
-  return { p0: [0, 15, 0.9], v0: [speed * Math.cos(el) * Math.sin(th), speed * Math.cos(el) * Math.cos(th), speed * Math.sin(el)] }
+  return { p0: [0, 15, 0.9], v0: [speed * Math.cos(el) * Math.sin(th), speed * Math.cos(el) * Math.cos(th), speed * Math.sin(el)], wind }
 }
 
 export function clayAt(clay, tSec) {
   let p = clay.p0, v = clay.v0, t = 0
   while (t < tSec && t < LIFE) {
     const dt = Math.min(STEP, tSec - t)
-    const a = add([0, 0, -G * (1 - LIFT)], mul(v, -DRAG * len(v)))
+    const a = add([clay.wind ?? 0, 0, -G * (1 - LIFT)], mul(v, -DRAG * len(v)))
     v = add(v, mul(a, dt)); p = add(p, mul(v, dt)); t += dt
     if (p[2] < 0) return { pos: p, alive: false }
   }
