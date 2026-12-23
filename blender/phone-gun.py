@@ -7,7 +7,7 @@ outdir, pct, samples, which = sys.argv[sys.argv.index('--') + 1:][:4]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = int(samples); s.cycles.use_denoising = True
 s.render.film_transparent = True; s.render.resolution_percentage = int(pct)
-s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGBA'
+s.render.image_settings.file_format = 'WEBP'; s.render.image_settings.quality = 86; s.render.image_settings.color_mode = 'RGBA'
 
 def mat(name, color, metal=0.0, rough=0.4, bump=None, tex=None):
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree
@@ -126,4 +126,4 @@ for k in which.split(','):
         for x in (-0.4, 0, 0.4):
             box(0.07, -2.0, 2.0, 0.42, 0.6, BLUED, 0.02, x)
         cam((0, 0, 40), (0, 0, 0), 50, 320, 900, 8)
-    s.render.filepath = f'{outdir}/{k}.png'; bpy.ops.render.render(write_still=True); print('DONE', k)
+    s.render.filepath = f'{outdir}/{k}.webp'; bpy.ops.render.render(write_still=True); print('DONE', k)

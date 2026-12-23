@@ -1,8 +1,7 @@
 import { forwardFromOrientation, aimAngles } from './src/aim.mjs'
-import { createGesture } from './src/gesture.mjs'
 import { phoneLink } from './src/link.mjs'
 import { sanitizeMessage } from './src/protocol.mjs'
-import { phoneView } from './src/phone-view.mjs'
+import { phoneView, GUN, gunFrame } from './src/phone-view.mjs'
 import { createSound } from './src/sound.mjs'
 import { chartSvg } from './src/growth.mjs'
 
@@ -18,7 +17,9 @@ try { idStore.setItem('clayshot-peer', peerId) } catch {}
 const state = { phase: 'connect', shotsLeft: 2, result: null, seat: null, roster: null }
 const SEATED = ['calib', 'zero', 'aim', 'pull', 'flying', 'result']
 let forward = null, center = null, seq = 0, sound = null, lastAimAt = 0, resultTimer = 0
-const gesture = createGesture()
+const GUN_PHASES = ['zero', 'aim', 'pull', 'flying']
+let drag = null, aimSince = 0
+$('gun').replaceChildren(...GUN.map((n) => Object.assign(new Image(), { src: `assets/gun/${n}.webp`, alt: '' })))
 
 function render() {
   const v = phoneView(state)
@@ -29,8 +30,13 @@ function render() {
   $('body').textContent = v.body
   $('action').hidden = !v.button
   $('action').textContent = v.button || ''
-  $('again').hidden = state.phase !== 'aim'
-  $('steps').hidden = state.phase !== 'aim'
+  // 총 화면: 쏘는 동안은 폰 전체가 총이다
+  const gun = GUN_PHASES.includes(state.phase), load = state.phase === 'aim' ? state.load : null
+  $('app').dataset.gun = !gun ? '' : load ? 'open' : 'closed'
+  ;[...$('gun').children].forEach((im, i) => im.classList.toggle('on', i === gunFrame(load)))
+  $('load').hidden = !load || load.shells >= 2
+  $('swipe').hidden = !load || load.shells < 2 || load.close > 0
+  $('again').hidden = state.phase !== 'aim' || !!load
   $('shells').hidden = state.phase !== 'flying'
   $('names').hidden = state.phase !== 'pick'
   $('me').hidden = state.phase !== 'me'
@@ -82,7 +88,7 @@ const makeLink = () => phoneLink({
     else if (m.t === 'state' && m.phase === 'zero') go('zero', { shotsLeft: 3 })
     else if (m.t === 'state' && m.phase === 'calib') { center = null; go(forward ? 'calib' : 'turn') }   // 새로 연 폰은 센서부터 켠다
     else if (m.t === 'state' && m.phase === 'aim' && !center) go('calib')   // 영점을 잃은 폰(화면 껐다 켬): 쏘기 전에 다시 맞춘다
-    else if (m.t === 'state' && m.phase === 'aim') { gesture.reset(); go('aim') }   // 자세가 틀려 콜이 안 됐다: 다시 준비 동작
+    else if (m.t === 'state' && m.phase === 'aim') startAim(m.load)   // 겨눈 곳이 틀려 풀이 안 됐을 때도 온다(그땐 장전 없이)
     else if (m.t === 'state' && m.phase === 'pull') go('pull', { result: null, tint: m.tint ?? null })
     else if (m.t === 'state' && m.phase === 'flying') go('flying', { shotsLeft: m.shots ?? 2, result: null, tint: m.tint ?? null })
     else if (m.t === 'stage') { state.lv = m; navigator.vibrate?.(m.ok ? [60, 60, 60, 60, 200] : [300]); state.phase === 'result' ? render() : go('result') }
@@ -109,7 +115,6 @@ function onOrientation(e) {
   if (!center || !SEATED.includes(state.phase)) return
   const now = performance.now()
   if (now - lastAimAt >= (link.mode() === 'direct' ? 12 : 33)) { lastAimAt = now; link.send({ t: 'aim', ...aimAngles(forward, center) }) }
-  if (state.phase === 'aim' && gesture.feed(forward, center, now) === 'ready') link.send({ t: 'ready' })
 }
 
 const keepAwake = () => navigator.wakeLock?.request('screen').catch(() => {})
@@ -124,7 +129,7 @@ document.addEventListener('visibilitychange', () => {
   link.close(); link = makeLink()
   clearTimeout(resultTimer)
   // 내 기록을 보던 중이면 그 화면은 두고, 다음에 쏠 때 영점부터 다시 맞춘다
-  if (center) { center = null; gesture.reset(); if (state.phase !== 'me') go('calib') }
+  if (center) { center = null; if (state.phase !== 'me') go('calib') }
 })
 
 let sensorAsked = null
@@ -149,8 +154,7 @@ async function standOnPad() {
 
 $('action').addEventListener('click', () => {
   if (state.phase === 'turn') standOnPad()
-  else if (state.phase === 'calib' && forward) { center = forward; link.send({ t: 'calib' }); gesture.reset(); go('zero', { shotsLeft: 3 }) }
-  else if (state.phase === 'aim') link.send({ t: 'ready' })
+  else if (state.phase === 'calib' && forward) { center = forward; link.send({ t: 'calib' }); go('zero', { shotsLeft: 3 }) }
 })
 $('guess').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-v]')
@@ -208,6 +212,36 @@ $('notMe').addEventListener('click', () => {
 })
 $('again').addEventListener('click', () => { center = null; go('calib') })
 
+// 장전: 탄 두 발을 누르고, 위로 쓸어 올려 닫는다
+function startAim(load) {
+  drag = null; aimSince = performance.now()
+  for (const b of $('load').children) b.classList.remove('in')
+  go('aim', { load: load ? { shells: 0, close: 0 } : null })
+}
+$('load').addEventListener('click', (e) => {
+  const b = e.target.closest('button'), load = state.load
+  if (!b || !load || b.classList.contains('in')) return
+  b.style.setProperty('--y', $('load').querySelector('.in') ? '-38dvh' : '-29dvh')   // 아래 약실부터 채운다
+  b.classList.add('in')
+  setTimeout(() => { if (state.load !== load) return; load.shells++; sound?.load(); navigator.vibrate?.(20); render() }, 260)
+})
+$('app').addEventListener('pointerdown', (e) => {
+  if (state.phase !== 'aim' || e.target.closest('button')) return
+  if (state.load) { if (state.load.shells >= 2) drag = { y: e.clientY }; return }
+  // 풀: 앞 클레이를 쏘던 손가락이 다음 풀까지 부르지 않게 잠깐 쉰다
+  if (performance.now() - aimSince > 400) { link.send({ t: 'ready' }); navigator.vibrate?.(20) }
+})
+addEventListener('pointermove', (e) => {
+  if (!drag || !state.load) return
+  state.load.close = Math.max(0, Math.min(1, (drag.y - e.clientY) / (innerHeight * 0.3))); render()
+})
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => {
+  if (!drag || !state.load) return
+  drag = null
+  if (state.load.close > 0.45) { state.load = null; aimSince = performance.now(); sound?.pull(); navigator.vibrate?.([30, 30, 50]) } else state.load.close = 0
+  render()
+})
+
 // 쏘는 동안은 화면 어디를 눌러도 발사
 $('app').addEventListener('pointerdown', (e) => {
   if ((state.phase !== 'flying' && state.phase !== 'zero') || state.shotsLeft < 1) return
@@ -215,6 +249,8 @@ $('app').addEventListener('pointerdown', (e) => {
   link.send({ t: 'fire', seq: ++seq % 10000 })
   sound?.shot(); navigator.vibrate?.(60)
   $('app').classList.remove('flash'); void $('app').offsetWidth; $('app').classList.add('flash')
+  $('gun').getAnimations().forEach((a) => a.cancel())
+  $('gun').animate([{ transform: 'none' }, { transform: 'translateY(6dvh) scale(1.03)', offset: 0.18 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' })
   go(state.phase, { shotsLeft: state.shotsLeft - 1 })
 })
 

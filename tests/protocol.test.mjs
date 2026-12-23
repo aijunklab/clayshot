@@ -92,3 +92,7 @@ test('관전 예측 메시지', () => {
   assert.deepEqual(sanitizeMessage({ t: 'gres', name: '김', hit: true, ok: null, pts: 0, right: 3, n: 5 }), { t: 'gres', name: '김', hit: true, ok: null, pts: 0, right: 3, n: 5 })
   assert.equal(sanitizeMessage({ t: 'gres', name: '김', hit: true, ok: 1, pts: 0, right: 3, n: 5 }), null)
 })
+test('state: 장전 신호는 true만 통과', () => {
+  assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'aim', load: true }), { t: 'state', phase: 'aim', load: true })
+  assert.equal(sanitizeMessage({ t: 'state', phase: 'aim', load: 'x' }), null)
+})

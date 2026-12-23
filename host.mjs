@@ -527,7 +527,8 @@ function beginTurn(sid) {
   if (settings.mode === 'zero') { range.setShowAim(false); return startZero(sid) }
   range.setShowAim(true)
   callout(`${padOf(sid)}번 ${nameOf(sid)}`, '', 1500)
-  send(sid, { t: 'state', phase: 'aim' })
+  // 첫 클레이 때 한 번만 장전부터. 평가는 총이 닫힌 채로 시작한다
+  send(sid, { t: 'state', phase: 'aim', ...(p.clays === 0 && settings.mode !== 'eval' ? { load: true } : {}) })
 }
 
 // 다음 차례 학생이 지금 쏘는 친구를 체크한다(영점사격 모드, 혼자 남았을 때, 항목이 없을 때는 없음)
@@ -580,10 +581,10 @@ const posePct = (p) => { const n = (p.cv ?? []).reduce((a, x) => a + x.n, 0); re
 function callFor(sid) {
   if (range.flying() || pulling) return
   if (settings.holdCheck && !range.nearHold()) {
-    callout('트랩하우스 위에 대고 멈추세요', '', 1600)
+    callout('트랩하우스 위를 겨누고 누르세요', '', 1600)
     return send(sid, { t: 'state', phase: 'aim' })
   }
-  // 배우는 단계라 견착 뒤 준비할 틈을 준다. 대기 시간을 ±0.35초 흔들어 타이밍을 외워 미리 쏘지 못하게
+  // 배우는 단계라 풀을 부른 뒤 준비할 틈을 준다. 대기 시간을 ±0.35초 흔들어 타이밍을 외워 미리 쏘지 못하게
   pulling = true
   callout('풀!', '', 1200); sound?.pull()
   send(sid, { t: 'state', phase: 'pull' })

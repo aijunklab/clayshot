@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { phoneView } from '../src/phone-view.mjs'
+import { GUN, gunFrame, phoneView } from '../src/phone-view.mjs'
 
 test('noSensorMessage', () => {
   const v = phoneView({ phase: 'nosensor' })
@@ -13,7 +13,20 @@ test('flying shows two shots left', () => assert.match(phoneView({ phase: 'flyin
 test('result smoke shows 스모크볼', () => assert.equal(phoneView({ phase: 'result', result: { hit: true, smoke: true } }).title, '스모크볼'))
 test('result hit shows 명중', () => assert.equal(phoneView({ phase: 'result', result: { hit: true, smoke: false } }).title, '명중'))
 test('result miss shows 실중', () => assert.equal(phoneView({ phase: 'result', result: { hit: false, smoke: false } }).title, '실중'))
-test('aim offers button call as fallback', () => assert.equal(phoneView({ phase: 'aim' }).button, '버튼으로 부르기'))
+test('aim: 장전할 때는 할 일을, 닫힌 뒤엔 누르면 풀', () => {
+  assert.equal(phoneView({ phase: 'aim' }).title, '누르면 풀!')
+  assert.equal(phoneView({ phase: 'aim' }).button, undefined)
+  assert.equal(phoneView({ phase: 'aim', load: { shells: 1, close: 0 } }).title, '탄 두 발을 넣어요')
+  assert.equal(phoneView({ phase: 'aim', load: { shells: 2, close: 0 } }).title, '총을 닫아요')
+  assert.equal(phoneView({ phase: 'aim', load: { shells: 2, close: 0.5 } }).title, '')
+})
+test('gunFrame: 탄 수와 닫힌 만큼에 맞는 그림', () => {
+  assert.equal(GUN[gunFrame({ shells: 0, close: 0 })], 'g52-0')
+  assert.equal(GUN[gunFrame({ shells: 1, close: 0 })], 'g52-1')
+  assert.equal(GUN[gunFrame({ shells: 2, close: 0 })], 'g52-2')
+  assert.equal(GUN[gunFrame({ shells: 2, close: 0.5 })], 'g26-2')
+  assert.equal(GUN[gunFrame(null)], 'g0-2')
+})
 test('pull shows 풀', () => assert.equal(phoneView({ phase: 'pull' }).title, '풀!'))
 test('zero tells to aim the phone itself at the target', () => {
   const v = phoneView({ phase: 'zero', shotsLeft: 2 })

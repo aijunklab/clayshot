@@ -17,9 +17,6 @@
   .main { align-self: center; padding: 24px 0; }
   .main h1 { margin: 0 0 14px; font-size: clamp(34px, 10vw, 48px); line-height: 1.1; letter-spacing: -0.03em; }
   .main p { margin: 0; font-size: 18px; line-height: 1.55; color: #444; max-width: 22em; }
-  .steps { display: flex; gap: 8px; margin-top: 28px; font-size: 14px; color: var(--sub); }
-  .steps span { flex: 1; padding: 12px 10px; border-radius: 10px; background: var(--soft); text-align: center; }
-  .steps b { display: block; font-family: var(--num); font-size: 20px; color: var(--ink); }
   .actions { display: grid; gap: 10px; }
   .actions .btn { width: 100%; }
   .again { justify-self: center; padding: 10px; font-size: 15px; color: var(--sub); text-decoration: underline; text-underline-offset: 3px; }
@@ -27,10 +24,33 @@
   .shells i { width: 22px; height: 40px; border-radius: 6px 6px 3px 3px; background: var(--clay); box-shadow: inset 0 -10px 0 #b8860b; }
   .shells i.spent { background: #444; box-shadow: inset 0 -10px 0 #333; }
 
-  /* 쏘는 동안: 화면 전체가 방아쇠 */
-  .app[data-phase="flying"] { background: var(--ink); color: #fff; }
-  .app[data-phase="flying"] .top, .app[data-phase="flying"] .top b { color: #aaa; }
-  .app[data-phase="flying"] .main p { color: #ccc; }
+  /* 총 화면: 뒤 위에서 내려다본 트랩총이 폰 전체를 채운다 */
+  .gun, .load, .swipe { display: none; }
+  .app:not([data-gun=""]) { position: relative; isolation: isolate; overflow: hidden; height: 100dvh; background: #2c3a32; color: #fff; touch-action: none; }
+  .app:not([data-gun=""]) .top, .app:not([data-gun=""]) .top b { color: #c6d0c8; }
+  .app:not([data-gun=""]) .main p { color: #d5ddd7; }
+  .app:not([data-gun=""]) .gun { display: block; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+  .gun img { position: absolute; left: 50%; bottom: 0; height: 100%; transform: translateX(-50%); visibility: hidden; }
+  .gun img.on { visibility: visible; }
+  .app[data-gun="open"] .main { align-self: start; }
+  .app[data-gun="open"] .main h1 { font-size: 32px; margin-bottom: 6px; }
+  .app[data-gun="closed"] .main { align-self: end; margin-bottom: 12px; padding: 14px 18px; border-radius: 12px; background: rgba(18, 26, 21, .84); }
+  .app[data-gun="closed"] .main h1 { font-size: 28px; margin-bottom: 4px; }
+  .app[data-gun="closed"] .main p { font-size: 16px; }
+  .app:not([data-gun=""]) .again { color: #fff; background: rgba(18, 26, 21, .84); border-radius: 8px; padding: 10px 16px; text-decoration: none; }
+  .load:not([hidden]) { display: contents; }
+  .load button { position: absolute; z-index: 1; bottom: 8dvh; left: 2vw; width: 20vw; height: 29dvh; padding: 0; background: none; transition: transform .26s cubic-bezier(.4, 0, .8, .6), opacity .08s .22s; }
+  .load button + button { left: auto; right: 2vw; }
+  .load img { position: absolute; left: 50%; top: 50%; height: 42dvh; transform: translate(-50%, -50%); }
+  .load .in { transform: translate(38vw, var(--y)) scale(.55, .3); opacity: 0; }
+  .load .in + .in, .load button + .in { transform: translate(-38vw, var(--y)) scale(.55, .3); }
+  .swipe:not([hidden]) { display: block; position: absolute; right: 9vw; top: 42dvh; height: 19dvh; pointer-events: none; animation: nudge 1.2s ease-in-out infinite; }
+  @keyframes nudge { 50% { transform: translateY(-16px); } }
+  @media (prefers-reduced-motion: reduce) { .swipe { animation: none !important; } }
+  /* 쏘는 동안은 큰 화면을 보게 글씨 없이 남은 탄만 */
+  .app[data-phase="flying"] .main { padding: 0; background: none; }
+  .app[data-phase="flying"] .main h1, .app[data-phase="flying"] .main p { display: none; }
+  .app[data-phase="flying"] .shells { position: absolute; left: 20px; top: 64px; margin: 0; }
   /* 1대1: 큰 화면의 내 조준점 색 */
   .app[data-tint="blue"] { box-shadow: inset 0 0 0 10px #2f6bff; } .app[data-tint="red"] { box-shadow: inset 0 0 0 10px #ff3b5c; }
   .app[data-phase="result"].hit { background: var(--clay); color: #fff; }
@@ -82,14 +102,14 @@
 </head>
 <body>
 <main class="app" id="app" data-phase="perm">
+  <div class="gun" id="gun" aria-hidden="true"></div>
+  <div class="load" id="load" hidden><button type="button" aria-label="탄 넣기"><img src="assets/gun/shell.webp" alt=""></button><button type="button" aria-label="탄 넣기"><img src="assets/gun/shell.webp" alt=""></button></div>
+  <svg class="swipe" id="swipe" hidden viewBox="0 0 34 150" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 146V6M4 20 17 5l13 15"/></svg>
   <div class="top"><b>클레이샷</b><span class="mode" id="mode">연결 중</span></div>
   <div class="main">
     <h1 id="title"></h1>
     <p id="body"></p>
     <form class="codeForm" id="codeForm" hidden><input id="codeIn" type="text" inputmode="numeric" autocomplete="off" aria-label="방 번호 6자리" placeholder="000000"><button class="btn" type="submit">들어가기</button></form>
-    <div class="steps" id="steps" hidden>
-      <span><b>1</b>귀 옆에 세우기</span><span><b>2</b>견착</span><span><b>3</b>멈추기</span>
-    </div>
     <div class="shells" id="shells" hidden><i></i><i></i></div>
     <div class="names" id="names" hidden></div>
     <div class="namebox" id="namebox" hidden><span id="myName"></span><button type="button" id="notMe">내 이름이 아니에요</button></div>

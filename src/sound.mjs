@@ -33,6 +33,8 @@ export function createSound() {
       burst({ sec: 0.05, filter: 'highpass', freq: 1800, gain: 0.8, decay: 0.04 })
       burst({ sec: 0.05, filter: 'bandpass', freq: 900, gain: 0.6, decay: 0.05, delay: 0.07 })
     },
+    // 탄이 약실에 들어가는 딸깍
+    load: () => burst({ sec: 0.06, filter: 'bandpass', freq: 2600, gain: 0.6, decay: 0.05 }),
     // 클레이가 던져지는 휙 소리
     toss() {
       const t = ctx.currentTime

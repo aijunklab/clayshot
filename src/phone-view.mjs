@@ -6,9 +6,13 @@ export const MISS_TIP = {
   behind: '더 앞을 쏴요', ahead: '조금 덜 앞서요', high: '조금 아래로', low: '조금 위로', left: '조금 오른쪽으로', right: '조금 왼쪽으로',
 }
 
+// 총 그림: 열린 각도-탄 수. 닫을 때는 손가락을 쓸어 올린 만큼 넘긴다
+export const GUN = ['g52-0', 'g52-1', 'g52-2', 'g39-2', 'g26-2', 'g13-2', 'g0-2']
+export const gunFrame = (load) => (!load ? 6 : load.shells < 2 ? load.shells : 2 + Math.round(load.close * 4))
+
 const TINT_KO = { blue: '파랑', red: '빨강' }
 
-export function phoneView({ phase, shotsLeft = 2, result, seat, lv, coach, tint, asking, guess, gres } = {}) {
+export function phoneView({ phase, shotsLeft = 2, result, seat, lv, coach, tint, asking, guess, gres, load } = {}) {
   if (phase === 'guess' && guess) return { title: `${guess.pad}번 ${guess.name}, 맞힐까?`, body: guess.closed ? (guess.v === undefined ? '클레이가 날아갔어요. 이번엔 못 골랐어요.' : '날아가요! 결과를 기다려요.') : guess.v === undefined ? '클레이가 나가기 전에 골라요. 맞히면 +10점.' : '골랐어요. 클레이가 나가기 전엔 바꿀 수 있어요.' }
   if (phase === 'gres' && gres) return { title: gres.ok === true ? '예측 성공! +10' : gres.ok === false ? '아쉬워요' : '이번엔 안 골랐어요', body: `${gres.name} ${gres.hit ? '명중' : '실중'}. ${gres.n}명 중 ${gres.right}명이 맞혔어요.` }
   if (phase === 'pick' && asking) return { title: '허락 기다리는 중', body: '큰 화면에서 선생님이 [허락]을 누르면 이어서 쏠 수 있어요.' }
@@ -23,7 +27,10 @@ export function phoneView({ phase, shotsLeft = 2, result, seat, lv, coach, tint,
     case 'nosensor': return { title: '조준 센서가 없어요', body: '이 기기는 조준 센서를 쓸 수 없어요. 선생님께 말하고 예비 기기를 쓰세요.' }
     case 'calib': return { title: '영점 맞추기', body: '총처럼 들고 큰 화면의 트랩하우스 위를 겨눈 채로 누르세요. 클레이가 나오는 네모난 기계 집이에요.', button: '트랩하우스 위를 겨눴어요' }
     case 'zero': return { title: `영점사격 ${4 - (shotsLeft ?? 3)}/3`, body: '조준점은 보이지 않아요. 핸드폰 윗면을 큰 화면의 표적에 똑바로 겨누고 화면을 누르세요.' }
-    case 'aim': return { title: '준비 자세', body: '핸드폰을 귀 옆에 세웠다가 화면 쪽으로 견착하고 잠깐 멈추면 클레이가 나가요.', button: '버튼으로 부르기' }
+    case 'aim':
+      if (load && load.shells < 2) return { title: '탄 두 발을 넣어요', body: '탄을 누르면 들어가요.' }
+      if (load) return load.close ? { title: '', body: '' } : { title: '총을 닫아요', body: '위로 쓸어 올려요.' }
+      return { title: '누르면 풀!', body: '트랩하우스 위를 겨누고 화면을 누르세요.' }
     case 'pull': return { title: '풀!', body: '곧 클레이가 나가요. 그대로 겨누고 기다리세요.' }
     case 'flying': return { title: '쏘세요', body: `화면 아무 데나 누르면 발사. ${shotsLeft}발 남았어요.` }
     case 'result': {

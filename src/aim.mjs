@@ -20,7 +20,7 @@ export function screenGeometry({ widthM, distanceM, aspect = 16 / 9 }) {
 }
 
 // 화면 끝을 겨누면 조준점도 화면 끝: 실제 시선 기하 그대로
-// 90°를 넘기면 tan 부호가 뒤집혀 조준점이 반대편으로 튄다 (귀 옆에 세우는 준비 동작 중에 생김)
+// 90°를 넘기면 tan 부호가 뒤집혀 조준점이 반대편으로 튄다 (폰을 세워 들면 생김)
 const LIMIT = Math.PI / 2 - 0.01
 const limit = (x) => Math.max(-LIMIT, Math.min(LIMIT, x))
 
