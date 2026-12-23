@@ -175,7 +175,8 @@ function onMessage(id, raw) {
     if (d.snap) { d.snap = false; range.setAim(at, k) } else range.steerAim(at, k)
   } else if (m.t === 'aim') {
     if (sid !== aimOwner) return
-    lastRaw = aimFilter.feed(m, performance.now())
+    const now = performance.now(); if (lastAimAt) aimGaps.push(now - lastAimAt); lastAimAt = now; if (aimGaps.length > 30) aimGaps.shift()
+    lastRaw = aimFilter.feed(m, now)
     const at = anglesToScreen(toScreenAngles(sid, lastRaw), geo)
     if (snapNext) { snapNext = false; range.setAim(at) } else range.steerAim(at)
   } else if (m.t === 'calib') {
@@ -914,10 +915,19 @@ const pingSent = new Map(), rtts = []
 function meterPong(id) {
   if (!pingSent.has(id)) return
   rtts.push(performance.now() - pingSent.get(id)); if (rtts.length > 10) rtts.shift()
-  const med = [...rtts].sort((a, b) => a - b)[Math.floor(rtts.length / 2)]
-  $('meter').textContent = `${link?.modeOf(session.peerOf(aimOwner ?? '')) === 'direct' ? '직접' : '중계'} ${Math.round(med)}ms`
 }
+// 화면 상태(F 키): 화면마다 조준 느낌이 다를 때 원인을 숫자로 가른다
+let frames = 0, lastAimAt = 0
+const aimGaps = []
+const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
+setInterval(() => {
+  const fps = frames; frames = 0
+  if ($('meter').hidden) return
+  const via = link?.modeOf(session?.peerOf(aimOwner ?? '')) === 'direct' ? '직접' : '중계'
+  $('meter').textContent = `초당 그림 ${fps} · 폰 신호 간격 ${aimGaps.length ? Math.round(median(aimGaps)) + 'ms' : '-'} · ${via} 지연 ${rtts.length ? Math.round(median(rtts) / 2) + 'ms' : '-'}`
+}, 1000)
 if (local) $('meter').hidden = false
+addEventListener('keydown', (e) => { if ((e.key === 'f' || e.key === 'F' || e.key === 'ㄹ') && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) $('meter').hidden = !$('meter').hidden })
 setInterval(() => {
   const peer = aimOwner && session?.peerOf(aimOwner)
   if (!peer || !link) return
@@ -928,5 +938,5 @@ setInterval(() => {
 
 renderHome()
 // 한 프레임에서 오류가 나도 수업 중 화면이 멈추지 않게 다음 프레임을 먼저 예약한다
-const frame = (t) => { requestAnimationFrame(frame); range.tick(t) }
+const frame = (t) => { requestAnimationFrame(frame); frames++; range.tick(t) }
 requestAnimationFrame(frame)
