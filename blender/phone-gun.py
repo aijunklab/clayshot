@@ -1,5 +1,5 @@
 # 폰 화면용 상하쌍대 총(뒤 위에서 내려다봄)과 탄, 방아쇠. 단위 1 = 1cm, +Y가 총구 쪽
-# blender -b --factory-startup --python blender/phone-gun.py -- <출력 폴더> <해상도%> <샘플> <g각도-탄수(예 g52-2), shell, trigger 를 쉼표로>
+# blender -b --factory-startup --python blender/phone-gun.py -- <출력 폴더> <해상도%> <샘플> <g각도-탄수(예 g52-2), shell, trigger, host(큰 화면 총열 assets/gun.png) 를 쉼표로>
 import bpy, bmesh, sys
 from math import radians, sin, cos, pi
 from mathutils import Vector, Matrix
@@ -116,6 +116,17 @@ for k in which.split(','):
     lights()
     if k[0] == 'g':
         gun(*map(int, k[1:].split('-'))); cam((0, -19, 33), (0, 0.5, 0), 112, 900, 1900)
+    elif k == 'host':   # 큰 화면: 눈높이에서 총열 끝을 내려다본다. 가늠쇠가 (960, 777)에 와야 host.mjs의 총구 자리와 맞는다
+        gun(0, 2); next(n for n in BLUED.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Roughness'].default_value = 0.36   # 폰 총보다 무광: 번쩍이면 클레이보다 총에 눈이 간다
+        for o in [o for o in s.objects if o.type == 'LIGHT']: bpy.data.objects.remove(o)
+        # 풀색이 비치면 잔디에 묻혀 투명해 보인다: 둘레는 어둡게 두고, 총열이 비추는 앞쪽에 조명을 세워 쇠의 반짝이는 줄을 만든다
+        next(n for n in s.world.node_tree.nodes if n.type == 'BACKGROUND').inputs['Strength'].default_value = 0.12
+        for loc, w, h, e in (((-62, 185, 32), 26, 26, 6500), ((62, 185, 32), 18, 26, 2400), ((0, 182, 76), 70, 34, 4200), ((-10, 40, 60), 20, 20, 40000)):
+            d = bpy.data.lights.new('a', 'AREA'); d.shape = 'RECTANGLE'; d.size = w; d.size_y = h; d.energy = e
+            o = bpy.data.objects.new('a', d); s.collection.objects.link(o); o.location = loc
+            o.rotation_euler = (Vector((0, 60, 0)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+        cam((0, 16, 21.85), (0, 100, 21.85), 24, 1920, 1080); s.camera.data.shift_y = -243 / 1920
+        s.render.image_settings.file_format = 'PNG'
     elif k == 'shell':   # 위가 앞(플라스틱), 아래가 황동
         cyl(1.0, -1.6, 4.4, 0, RED, bevel=0.22); cyl(1.04, -2.6, -0.9, 0, BRASS, bevel=0.05); cyl(1.13, -2.75, -2.55, 0, BRASS, bevel=0.05)
         for i in range(24):   # 플라스틱 세로 골
@@ -126,4 +137,4 @@ for k in which.split(','):
         for x in (-0.4, 0, 0.4):
             box(0.07, -2.0, 2.0, 0.42, 0.6, BLUED, 0.02, x)
         cam((0, 0, 40), (0, 0, 0), 50, 320, 900, 8)
-    s.render.filepath = f'{outdir}/{k}.webp'; bpy.ops.render.render(write_still=True); print('DONE', k)
+    s.render.filepath = f'{outdir}/{k}.' + ('png' if k == 'host' else 'webp'); bpy.ops.render.render(write_still=True); print('DONE', k)
