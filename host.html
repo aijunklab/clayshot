@@ -111,10 +111,8 @@
   .go .waitNote { color: #ffd2b5; font-weight: 600; }
   .go .gbtn, .result .gbtn { background: var(--ink2); color: #fff; font-weight: 700; font-size: 1.4cqw; padding: 1cqw 2cqw; border-radius: .5cqw; }
   .go .gbtn.ghost, .result .gbtn.ghost { background: rgba(255,255,255,.9); color: var(--ink2); }
-  /* 모두 준비되면 사격 시작만 주황으로: 화면에서 주황은 이 버튼 하나 */
-  .go #startBtn:not(:disabled) { background: var(--clay); box-shadow: 0 0 0 .35cqw rgba(242,106,27,.35); animation: goPulse 1.4s infinite; }
-  @keyframes goPulse { 50% { box-shadow: 0 0 0 .8cqw rgba(242,106,27,0); } }
-  @media (prefers-reduced-motion: reduce) { .go #startBtn { animation: none !important; } }
+  /* 결과 화면은 Enter로 넘기려고 버튼에 포커스를 주지만, 그 테두리는 보이지 않게 */
+  .result .gbtn:focus-visible { outline: none; }
   /* QR 밑: 조 진행 + 다음 조 미리 부르기 */
   .nextUp { position: absolute; left: 3cqw; top: 23.2cqw; width: 37cqw; background: rgba(20,20,20,.62); color: #fff; border-radius: .5cqw; padding: 1cqw 1.4cqw; font-size: 1.1cqw; }
   .nextUp[hidden] { display: none; }
