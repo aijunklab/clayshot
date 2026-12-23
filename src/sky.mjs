@@ -1,10 +1,11 @@
 // 사격장 분위기: 날씨 색감(배경을 처음에 한 번만 보정), 흐르는 구름, 가끔 새 떼, 비·눈, 바람 깃발.
 // 매 프레임엔 점·선만 그려서 느린 학교 컴퓨터에도 가볍다(F 키 '초당 그림'으로 확인)
-export const WEATHERS = ['맑음', '해질녘', '비', '눈']
+export const WEATHERS = ['맑음', '해질녘', '비', '눈', '야간']
 const LOOK = {
   해질녘: { filter: 'sepia(.35) saturate(1.5) hue-rotate(-12deg) brightness(.85)', stops: ['rgba(255,120,40,.45)', 'rgba(255,160,80,.15)', 'rgba(40,20,60,.25)'] },
   비: { filter: 'brightness(.72) saturate(.6) contrast(.9)', stops: ['rgba(90,100,115,.45)', 'rgba(75,85,98,.3)', 'rgba(60,70,80,.2)'] },
   눈: { filter: 'brightness(1.08) saturate(.35) contrast(.9)', stops: ['rgba(220,228,238,.55)', 'rgba(240,244,250,.15)', 'rgba(255,255,255,.35)'] },
+  야간: { filter: 'brightness(.4) saturate(.6)', stops: ['rgba(10,20,50,.7)', 'rgba(10,20,40,.3)', 'rgba(0,0,0,.2)'] },
 }
 export const pickWeather = (w, rand = Math.random) => (w === '랜덤' ? WEATHERS[Math.floor(rand() * WEATHERS.length)] : WEATHERS.includes(w) ? w : '맑음')
 
@@ -40,8 +41,8 @@ export function createSky(W, H, rand = Math.random) {
     for (const c of clouds) { c.x += c.v * dt; if (c.x > W + 50) { c.x = -cloudImg.width * c.s; c.y = H * 0.02 + rand() * (TOP - H * 0.08) } }
     if (weather === '비') for (const d of drops) { d.y += d.v * dt; d.x -= d.v * 0.2 * dt; if (d.y > H) { d.y = -d.l; d.x = rand() * W * 1.2 } }
     if (weather === '눈') for (const f of flakes) { f.y += f.v * dt; f.x += Math.sin(t * 1.3 + f.ph) * 18 * dt; if (f.y > H) { f.y = -5; f.x = rand() * W } }
-    // 가끔 멀리서 새 떼가 지나간다(비·눈 오는 날은 쉰다)
-    if (!birds && (birdIn -= dt) <= 0 && weather !== '비' && weather !== '눈') {
+    // 가끔 멀리서 새 떼가 지나간다(비·눈·야간엔 쉰다)
+    if (!birds && (birdIn -= dt) <= 0 && !['비', '눈', '야간'].includes(weather)) {
       const dir = rand() < 0.5 ? 1 : -1
       birds = { dir, x: dir > 0 ? -80 : W + 80, y: H * 0.06 + rand() * H * 0.1, v: 70 + rand() * 40, list: Array.from({ length: 4 + Math.floor(rand() * 4) }, (_, i) => ({ dx: -i * 26 * dir + (rand() - 0.5) * 20, dy: (rand() - 0.5) * 34, ph: rand() * 6.3 })) }
     }
@@ -51,7 +52,7 @@ export function createSky(W, H, rand = Math.random) {
   function flag(ctx, wind) {
     // 바람 깃발: 오른쪽 둔덕 위 깃대. 바람 부는 쪽으로 날리고, 셀수록 길다
     const px = W * 0.88, top = H * 0.2, s = Math.sign(wind), len = 34 + Math.min(2, Math.abs(wind)) * 30
-    ctx.strokeStyle = 'rgba(40,40,40,.85)'; ctx.lineWidth = 3
+    ctx.strokeStyle = weather === '야간' ? 'rgba(190,195,205,.85)' : 'rgba(40,40,40,.85)'; ctx.lineWidth = 3
     ctx.beginPath(); ctx.moveTo(px, top); ctx.lineTo(px, top + 78); ctx.stroke()
     const wave = Math.sin(t * (6 + Math.abs(wind) * 3)) * 5
     ctx.fillStyle = '#e8562a'
@@ -66,7 +67,7 @@ export function createSky(W, H, rand = Math.random) {
       const dt = last === null ? 0 : Math.min(0.1, (tMs - last) / 1000); last = tMs
       step(dt)
       ctx.save()
-      ctx.globalAlpha = weather === '비' ? 0.2 : weather === '해질녘' ? 0.28 : 0.38
+      ctx.globalAlpha = weather === '야간' ? 0.06 : weather === '비' ? 0.2 : weather === '해질녘' ? 0.28 : 0.38
       for (const c of clouds) ctx.drawImage(cloudImg, c.x, c.y, cloudImg.width * c.s, cloudImg.height * c.s)
       ctx.globalAlpha = 1
       if (birds) {

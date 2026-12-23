@@ -48,7 +48,7 @@ function applyWeather() {
   const file = RENDERED[w]
   if (file && !tinted.get(w).rendered) load(file).then((img) => { img.rendered = true; tinted.set(w, img); if (sky.weather() === w) range.setBg(img) }).catch(() => {})
 }
-const RENDERED = { 눈: 'assets/range-snow.jpg' }
+const RENDERED = { 해질녘: 'assets/range-dusk.jpg', 비: 'assets/range-rain.jpg', 눈: 'assets/range-snow.jpg', 야간: 'assets/range-night.jpg' }
 range.setShowAim(false)
 let geo = screenGeometry(settings)
 if (local) window.__range = range   // 개발용: 자동 점검 스크립트가 조준을 대신한다
@@ -326,7 +326,7 @@ function enterLobby() {
   $('codeHelp').textContent = `QR이 안 찍히면 ${new URL('p', location.href).href.replace(/^https?:\/\//, '')} 에 들어가 이 숫자를 넣어요`
   $('modeNote').textContent = `${clsLabel}, ${modeLabel(settings)} 모드`
   link = hostLink({ code, signal, onPeer: (id) => { const st = session.studentOf(id); if (!st) return sendRoster(id); rejoined(st.id); sendSeat(id) }, onMessage })
-  if (local) window.__host = { code, session: () => session, game: () => game, banner }
+  if (local) window.__host = { code, session: () => session, game: () => game, banner, range }
   range.setOptions(practiceOpts()); applyWeather()
   // 큰 클레이가 돌며 작아져 트랩하우스 안으로 들어가고, 그 자리에 사격장이 열린다
   const s = stage.getBoundingClientRect(), h = hero.getBoundingClientRect()

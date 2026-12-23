@@ -32,7 +32,7 @@ export function sanitizeSettings(raw) {
   if (SHOTS.includes(raw.evalClays)) s.evalClays = raw.evalClays
   if ([3, 5, 10].includes(raw.teamClays)) s.teamClays = raw.teamClays
   if ([5, 10].includes(raw.duelClays)) s.duelClays = raw.duelClays
-  if (['맑음', '해질녘', '비', '눈', '랜덤'].includes(raw.weather)) s.weather = raw.weather
+  if (['맑음', '해질녘', '비', '눈', '야간', '랜덤'].includes(raw.weather)) s.weather = raw.weather
   if ([1, 2, 3, 4].includes(raw.evalRounds)) s.evalRounds = raw.evalRounds
   if (Array.isArray(raw.coachItems)) s.coachItems = raw.coachItems.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim().slice(0, 24)).slice(0, 3)
   const lc = raw.lastClass

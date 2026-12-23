@@ -79,12 +79,13 @@ test('조별 대결·1대1 모드와 클레이 수', () => {
 test('날씨: 아는 값만, 기본은 맑음', () => {
   assert.equal(sanitizeSettings({}).weather, '맑음')
   assert.equal(sanitizeSettings({ weather: '눈' }).weather, '눈')
+  assert.equal(sanitizeSettings({ weather: '야간' }).weather, '야간')
   assert.equal(sanitizeSettings({ weather: '태풍' }).weather, '맑음')
 })
 
-test('pickWeather: 랜덤은 네 날씨 중 하나', async () => {
+test('pickWeather: 랜덤은 날씨 중 하나', async () => {
   const { pickWeather } = await import('../src/sky.mjs')
-  assert.equal(pickWeather('랜덤', () => 0.99), '눈')
+  assert.equal(pickWeather('랜덤', () => 0.99), '야간')
   assert.equal(pickWeather('비'), '비')
   assert.equal(pickWeather('이상'), '맑음')
 })
