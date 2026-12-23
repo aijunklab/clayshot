@@ -238,6 +238,8 @@
   .stage[data-s="lobby"] .lobby .board { transition-delay: 1s; }
   /* 영점 표적이 왼쪽에도 뜨니 그동안 QR판을 비켜 준다 */
   .stage.zeroing[data-s="lobby"] .lobby .board { opacity: 0; transition-delay: 0s; pointer-events: none; }
+  .stage[data-s="lobby"] .lobby .nextUp { transition-delay: 1.1s; }   /* QR 판 바로 뒤에 붙어 나온다 */
+  .stage.zeroing[data-s="lobby"] .lobby .nextUp { opacity: 0; transition-delay: 0s; pointer-events: none; }
   .stage[data-s="lobby"] .lobby .pads { transition-delay: 1.2s; }
   .stage[data-s="lobby"] .lobby .go, .stage[data-s="lobby"] .lobby .back { transition-delay: 1.4s; }
   .stage[data-s="game"] .game > * { opacity: 1; }
