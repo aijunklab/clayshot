@@ -40,8 +40,10 @@ test('result + 단계 알림: 통과·멈춤이 제목', () => {
 })
 
 test('실중이면 어디로 빗나갔는지와 고칠 점', () => {
+  assert.equal(phoneView({ phase: 'result', result: { hit: false, miss: 'behind' } }).title, '늦었어요')
   assert.match(phoneView({ phase: 'result', result: { hit: false, miss: 'behind' } }).body, /앞을/)
-  assert.match(phoneView({ phase: 'result', result: { hit: false, miss: 'high' } }).body, /위로/)
+  assert.equal(phoneView({ phase: 'result', result: { hit: false, miss: 'high' } }).title, '위를 쐈어요')
+  assert.match(phoneView({ phase: 'result', result: { hit: false, miss: 'high' } }).body, /아래로/)
   assert.equal(phoneView({ phase: 'result', result: { hit: false } }).body, '클레이가 그대로 날아갔어요.')
 })
 

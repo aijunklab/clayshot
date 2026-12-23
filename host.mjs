@@ -12,7 +12,7 @@ import { modeLabel, stageParams, stagePass, stageBonus, createStageRun, evalDire
 import { createSession } from './src/session.mjs'
 import { openPanel, closePanel, saveBackup } from './src/host-panels.mjs'
 import { growthOf, prevDayRate } from './src/growth.mjs'
-import { MISS_SHORT } from './src/phone-view.mjs'
+import { MISS_SHORT, MISS_TIP } from './src/phone-view.mjs'
 
 const $ = (id) => document.getElementById(id)
 const stage = $('stage'), hero = $('hero')
@@ -198,7 +198,7 @@ function onMessage(id, raw) {
     else if (game && sid === game.active && range.flying()) {
       game.shotsThisClay++
       const r = range.fire()
-      if (r && !r.hit) { game.lastMiss = r.missM; game.lastSide = r.miss }
+      if (r && !r.hit) { game.lastMiss = r.missM; game.lastSide = r.miss; if (r.mark && settings.mode !== 'eval') range.markMiss(r.mark) }
     }
   } else if (m.t === 'ready' && game && sid === game.active && !zeroing && !game.busy && session.statusOf(sid) === 'ready' && settings.mode !== 'zero') callFor(sid)
 }
@@ -585,11 +585,13 @@ range.onResolve((r) => {
       const gain = settings.mode === 'stage' ? p.run.state().score - scoreBefore - (lvBanner?.up || lvBanner?.all ? stageBonus(lvBanner.n) : 0) : 0
       callout(`${r.smoke ? '스모크볼' : '명중'}${gain ? ` +${gain}` : ''}`, 'hit', 1300)
     } else {
-      const side = MISS_SHORT[r.miss ?? game.lastSide]
+      // 평가 중엔 빗나간 쪽을 말하지 않는다(끝나고 폰에 가장 많은 실수만)
+      const sk = r.miss ?? game.lastSide, side = settings.mode === 'eval' ? null : MISS_SHORT[sk] && `${MISS_SHORT[sk]} · ${MISS_TIP[sk]}`
+      if (sk) { const p = game.per.get(sid); if (p) (p.misses ||= {})[sk] = (p.misses[sk] ?? 0) + 1 }
       const near = settings.mode === 'practice' && Number.isFinite(game.lastMiss) && game.lastMiss < 0.6 ? `아깝다 ${Math.round(game.lastMiss * 100)}cm` : '실중'
-      callout(side ? `${near}, ${side}` : near, '', 1500)
+      callout(side ? (near === '실중' ? side : `${near} · ${side}`) : near, '', 1500)
     }
-    const miss = r.hit ? undefined : r.miss ?? game.lastSide ?? undefined
+    const miss = r.hit || settings.mode === 'eval' ? undefined : r.miss ?? game.lastSide ?? undefined
     send(sid, { t: 'result', seq: (p.clays + p.rounds) % 10000, hit: r.hit, smoke: r.smoke, ...(miss ? { miss } : {}) })
   }
   const showLv = lvBanner
@@ -673,13 +675,19 @@ function nextRound() {
   setTimeout(() => { if (game !== g) return; game.busy = false; nextTurn() }, 1400)
 }
 
+// 평가가 끝나면 가장 많이 한 실수 하나: 다음 연습의 숙제
+function worstMiss(p) {
+  const [k, n] = Object.entries(p.misses ?? {}).sort((a, b) => b[1] - a[1])[0] ?? []
+  return k ? ` 많은 실수: ${MISS_SHORT[k]} ${n}번, ${MISS_TIP[k]}.` : ''
+}
+
 function sendMe(r, mode) {
   const g = growthOf(records, r.sid), { p } = r
   const d = r.delta === null ? '' : r.delta === 0 ? ' 지난번과 같아요.' : r.delta > 0 ? ` 지난번보다 ▲ ${r.delta}%p` : ` 지난번보다 ▼ ${-r.delta}%p`
   const big = mode === 'zero' ? (r.g === null ? '-' : `${r.g}cm`) : mode === 'stage' ? `${r.st.score}점` : r.rate === null ? '-' : `${r.rate}%`
   const sub = mode === 'zero' ? '세 번 쏜 탄착군 중 가장 작은 크기예요.'
     : mode === 'stage' ? `${r.st.stage}단계까지, ${p.hits}개 명중.${r.newBest ? ' 내 최고 기록!' : ''}`
-    : p.clays ? `${p.clays}개 중 ${p.hits}개 명중, 첫 발 ${p.first}개.${d}` : '이번에는 쏘지 않았어요.'
+    : p.clays ? `${p.clays}개 중 ${p.hits}개 명중, 첫 발 ${p.first}개.${mode === 'eval' ? worstMiss(p) : d}`.slice(0, 60) : '이번에는 쏘지 않았어요.'
   const md = (x) => x.replace('.', '월 ') + '일'
   const bests = [g.best && { k: '최고 명중률', v: `${g.best.r}%`, d: md(g.best.d) }, g.stage && { k: '스테이지 최고', v: `${g.stage.s}점`, d: md(g.stage.d) }, g.evalLast && { k: '평가', v: `${g.evalLast.hits} / ${g.evalLast.clays}`, d: md(g.evalLast.d) }].filter(Boolean)
   const cv = p.cv ?? [], pose = posePct(p)

@@ -1,10 +1,9 @@
 // 핸드폰 화면에 무엇을 쓸지. 화면 하나에 제목·설명·큰 버튼 하나
 // 빗나간 쪽: 큰 화면엔 짧게(SHORT), 폰엔 고칠 점까지
-export const MISS_SHORT = { behind: '뒤로 지나감', ahead: '앞으로 지나감', high: '위로 지나감', low: '아래로 지나감', left: '왼쪽으로 지나감', right: '오른쪽으로 지나감' }
-const MISS_TIP = {
-  behind: '클레이가 지나간 자리를 쐈어요. 조금 더 앞을 겨눠요.', ahead: '클레이보다 너무 앞을 쐈어요. 조금 덜 앞서도 돼요.',
-  high: '클레이 위로 지나갔어요. 조금 낮게.', low: '클레이 아래로 지나갔어요. 조금 높게.',
-  left: '클레이 왼쪽으로 지나갔어요. 조금 오른쪽으로.', right: '클레이 오른쪽으로 지나갔어요. 조금 왼쪽으로.',
+// 빗나간 쪽을 '내가 무엇을 쐈는지'로: 쏘고 1초 안에 읽혀야 한다
+export const MISS_SHORT = { behind: '늦었어요', ahead: '너무 앞을 쐈어요', high: '위를 쐈어요', low: '아래를 쐈어요', left: '왼쪽을 쐈어요', right: '오른쪽을 쐈어요' }
+export const MISS_TIP = {
+  behind: '더 앞을 쏴요', ahead: '조금 덜 앞서요', high: '조금 아래로', low: '조금 위로', left: '조금 오른쪽으로', right: '조금 왼쪽으로',
 }
 
 const TINT_KO = { blue: '파랑', red: '빨강' }
@@ -30,8 +29,8 @@ export function phoneView({ phase, shotsLeft = 2, result, seat, lv, coach, tint,
       if (lv?.ok && lv.n >= 10) return { title: '10단계 완주!', body: '마지막 단계까지 다 깼어요.' }
       if (lv?.ok) return { title: `${lv.n}단계 통과!`, body: `다음은 ${lv.n + 1}단계. 더 빠르고 더 빡빡해요.` }
       if (lv) return { title: `${lv.n}단계에서 멈춤`, body: '내 기록은 큰 화면과 다음 화면에서 확인해요.' }
-      const title = result?.hit ? (result.smoke ? '스모크볼' : '명중') : '실중'
-      return { title, body: result?.hit ? '다음 클레이를 준비하세요.' : MISS_TIP[result?.miss] ?? '클레이가 그대로 날아갔어요.' }
+      if (result?.hit) return { title: result.smoke ? '스모크볼' : '명중', body: '다음 클레이를 준비하세요.' }
+      return MISS_SHORT[result?.miss] ? { title: MISS_SHORT[result.miss], body: `${MISS_TIP[result.miss]}.` } : { title: '실중', body: '클레이가 그대로 날아갔어요.' }
     }
     case 'me': return { title: '', body: '' }
     case 'coach': return { title: `${coach?.name ?? ''} 코치하기`, body: '친구가 쏘는 걸 보고, 고칠 점만 [다시]를 누르세요.' }

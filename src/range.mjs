@@ -101,6 +101,17 @@ export function createRange(ctx, cam, assets, opts = {}) {
       if (q.kind === 'wave') {
         ctx.globalAlpha = fade; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6 * fade + 1
         ctx.beginPath(); ctx.arc(q.x, q.y, q.r + q.grow * Math.sqrt(q.age / q.life), 0, Math.PI * 2); ctx.stroke()
+      } else if (q.kind === 'mark') {
+        // 내가 쏜 곳(원) → 그때 클레이(화살표): 빗나간 방향을 말보다 먼저 보여 준다
+        const dx = q.cx - q.x, dy = q.cy - q.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, R = 34
+        ctx.globalAlpha = Math.min(1, fade * 2); ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.lineWidth = 4
+        ctx.beginPath(); ctx.arc(q.x, q.y, R, 0, Math.PI * 2); ctx.stroke()
+        ctx.beginPath(); ctx.arc(q.x, q.y, 5, 0, Math.PI * 2); ctx.fill()
+        if (L > R + 30) {
+          const ex = q.cx - ux * 22, ey = q.cy - uy * 22
+          ctx.beginPath(); ctx.moveTo(q.x + ux * R, q.y + uy * R); ctx.lineTo(ex, ey); ctx.stroke()
+          ctx.beginPath(); ctx.moveTo(ex + ux * 14, ey + uy * 14); ctx.lineTo(ex - uy * 9, ey + ux * 9); ctx.lineTo(ex + uy * 9, ey - ux * 9); ctx.fill()
+        }
       } else if (q.kind === 'ring') {
         ctx.globalAlpha = fade; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash?.([6, 6])
         ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash?.([])
@@ -175,6 +186,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
     // 1대1: 조준점 n개, 클레이 하나에 각자 each발
     setShooters(n, each) { aims = Array.from({ length: n }, (_, k) => aims[k] ?? { aim: { u: 0, v: 0 }, target: null }); shotsEach = each; used = aims.map(() => 0) },
     aimPx: aimPxOf,
+    markMiss({ ax, ay, cx, cy }) { particles.push({ kind: 'mark', x: ax, y: ay, cx, cy, vx: 0, vy: 0, life: 1.4, age: 0 }) },
     holdPoint: () => hold,
     setZeroView: (z) => { zeroView = z },
     nearHold() { const a = aimPxOf(0); return Math.hypot(a.px - hold.px, a.py - hold.py) <= HOLD_PX },
@@ -210,7 +222,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
       for (const q of particles) {
         const d = dt * rate
         q.age += d; q.x += q.vx * d; q.y += q.vy * d
-        if (q.kind === 'ring' || q.kind === 'wave') {} else if (q.kind === 'shard') { q.vy += 380 * d; q.rot += q.vr * d } else if (q.kind === 'puff') { q.vx *= 1 - 2.5 * d; q.vy = q.vy * (1 - 2.5 * d) + 6 * d } else { q.vx *= 1 - 1.5 * d; q.vy = q.vy * (1 - 1.5 * d) + 25 * d }
+        if (q.kind === 'ring' || q.kind === 'wave' || q.kind === 'mark') {} else if (q.kind === 'shard') { q.vy += 380 * d; q.rot += q.vr * d } else if (q.kind === 'puff') { q.vx *= 1 - 2.5 * d; q.vy = q.vy * (1 - 2.5 * d) + 6 * d } else { q.vx *= 1 - 1.5 * d; q.vy = q.vy * (1 - 1.5 * d) + 25 * d }
       }
       particles = particles.filter((q) => q.age < q.life)
       draw()
@@ -233,7 +245,8 @@ export function createRange(ctx, cam, assets, opts = {}) {
       }
       const miss = r.hit || !(r.patternR > 0) || duelHit ? undefined : missSide(r.tAt, k)
       const allUsed = used.every((u) => u >= shotsEach)
-      const out = { ...r, k, final: duel ? false : r.hit || shots >= 2, ...(miss ? { miss } : {}) }
+      const p0 = miss && project(cam, clayAt(clay, r.tAt).pos), a0 = aimPxOf(k)
+      const out = { ...r, k, final: duel ? false : r.hit || shots >= 2, ...(miss ? { miss } : {}), ...(p0 ? { mark: { ax: a0.px, ay: a0.py, cx: p0.px, cy: p0.py } } : {}) }
       // 산탄이 퍼진 원을 잠깐 남긴다: 얼마나 빗나갔는지, 리드가 무엇인지 눈으로 보이게
       if (r.patternR > 0) { const a = aimPxOf(k); particles.push({ kind: 'ring', x: a.px, y: a.py, vx: 0, vy: 0, r: (f * r.patternR) / r.dist, life: 0.7, age: 0 }) }
       if (duel) {
