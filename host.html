@@ -51,15 +51,14 @@
   .title span { display: inline-block; transition: transform .9s var(--ease), opacity .5s; }
   .hero { position: absolute; left: 50%; top: 22.5cqw; width: 38cqw; transform: translate(-50%, 0) rotate(-6deg); filter: drop-shadow(0 2.2cqw 2cqw rgba(60,40,20,.28)); z-index: 3; }
   .floor { position: absolute; left: 50%; top: 46cqw; width: 30cqw; height: 2.4cqw; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(0,0,0,.18), transparent); }
-  .shooter { position: absolute; left: 19.5cqw; top: 35.93cqw; width: 20cqw; z-index: 3; pointer-events: none; }
-  .shooterFloor { position: absolute; left: 24.2cqw; top: 51.3cqw; width: 8.7cqw; height: 2.9cqw; background: radial-gradient(closest-side, rgba(0,0,0,.26), transparent); }
+  .shooter { position: absolute; left: 8cqw; top: 23.5cqw; width: 34cqw; z-index: 3; pointer-events: none; }
+  .shooterFloor { position: absolute; left: 16cqw; top: 49.6cqw; width: 14.8cqw; height: 4.9cqw; background: radial-gradient(closest-side, rgba(0,0,0,.26), transparent); }
   .phone { position: absolute; top: 31cqw; width: 30cqw; aspect-ratio: 800 / 390; border-radius: 2.4cqw; background: #111; padding: .55cqw; box-shadow: 0 1.5cqw 3cqw rgba(0,0,0,.25); }
   .phone .scr { width: 100%; height: 100%; border-radius: 1.9cqw; overflow: hidden; }
   .phone img { width: 100%; height: 118%; object-fit: cover; object-position: 50% 0; display: block; }
   .phone::before { content: ''; position: absolute; top: 50%; width: .9cqw; height: 3.6cqw; transform: translateY(-50%); background: #111; border-radius: 1cqw; z-index: 1; }
-  .phone.l::before { left: 1.1cqw; } .phone.r::before { right: 1.1cqw; }
+  .phone.r::before { right: 1.1cqw; }
   /* 창이 16:9보다 넓어도 폰은 창 끝에 반쯤 걸리게: 화면 바깥 여백만큼 더 민다 */
-  .phone.l { left: calc(-13cqw - (100vw - 100cqw) / 2); transform: rotate(-10deg); }
   .phone.r { right: calc(-13cqw - (100vw - 100cqw) / 2); transform: rotate(10deg); }
   .entry { position: absolute; left: 50%; bottom: 2.6cqw; transform: translateX(-50%); width: max-content; display: flex; flex-direction: column; align-items: center; gap: 1.3cqw; z-index: 4; }
   .tabs { display: flex; align-items: center; gap: 2cqw; font-size: 1.3cqw; font-weight: 600; color: #a29d93; }
@@ -230,7 +229,7 @@
   .stage:not([data-s="home"]) .nav { transform: translateY(-3cqw); }
   .stage:not([data-s="home"]) .title span:nth-child(odd) { transform: translateY(-14cqw); }
   .stage:not([data-s="home"]) .title span:nth-child(even) { transform: translateY(-11cqw); }
-  .stage:not([data-s="home"]) .phone.l { transform: translateX(-30cqw) rotate(-10deg); }
+  .stage:not([data-s="home"]) .shooter { transform: translateX(-30cqw); }
   .stage:not([data-s="home"]) .phone.r { transform: translateX(30cqw) rotate(10deg); }
   .stage:not([data-s="home"]) .entry { transform: translate(-50%, 2cqw); }
   .stage[data-s="lobby"] .lobby > * { opacity: 1; transform: none; pointer-events: auto; }
@@ -354,7 +353,6 @@
     <div class="floor"></div>
     <img class="hero" id="hero" src="assets/clay-hero.png" alt="">
     <div class="shooterFloor"></div><img class="shooter" src="assets/home-shooter.webp" alt="">
-    <div class="phone l"><div class="scr"><img src="assets/home-l.png" alt="큰 화면에서 클레이를 겨누는 장면"></div></div>
     <div class="phone r"><div class="scr"><img src="assets/home-r.png" alt="트랩하우스 위로 날아가는 클레이"></div></div>
     <div class="entry" id="entry"></div>
     <div class="bk" id="bk" hidden><span id="bkText"></span><button type="button" id="bkSave">백업 파일 저장</button></div>
