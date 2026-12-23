@@ -152,6 +152,12 @@ async function standOnPad() {
   setTimeout(() => go(forward ? 'calib' : 'nosensor'), 2000)
 }
 
+// 주소창을 가리고 폰 전체를 총으로. 누른 순간에만 켤 수 있어 사대에 선 동안은 풀려도 다음 누르기에 다시 켠다
+// 아이폰 사파리엔 이 기능이 없어 그대로 둔다. 눕혀 휘둘러도 화면이 돌지 않게 세로로 잠근다
+document.addEventListener('click', () => {
+  if (document.fullscreenElement || !['pick', 'turn', ...SEATED].includes(state.phase)) return
+  document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('portrait')).catch(() => {})
+})
 $('action').addEventListener('click', () => {
   if (state.phase === 'turn') standOnPad()
   else if (state.phase === 'calib' && forward) { center = forward; link.send({ t: 'calib' }); go('zero', { shotsLeft: 3 }) }
