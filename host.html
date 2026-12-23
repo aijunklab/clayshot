@@ -19,6 +19,7 @@
   body:has(.stage:not([data-s="home"])) { background: linear-gradient(180deg, #8eabc6 0%, #b9c3c4 28%, #7c7d4f 36%, #5f6a35 100%); }
   body:has(.stage:not([data-s="home"]))::before { opacity: 1; background-size: 100% calc(100% - 80px); background-repeat: no-repeat; filter: blur(22px) brightness(.92); }
   .stage[data-s="home"] { overflow: visible; background: transparent; }
+  .stage:not([data-s="home"]) { transition: background-color .3s 1.5s; }   /* 사격장이 다 떠오를 때까지 종이색이 앞을 막지 않게 */
   body { display: grid; place-items: center; color: var(--ink2); }
   /* 큰 화면 하나 (16:9로 꽉 채움). 크기는 모두 cqw(화면 폭의 1%) */
   .stage { position: relative; width: min(100vw, 177.78vh); aspect-ratio: 16 / 9; overflow: hidden; container-type: inline-size; background: var(--paper2); }
@@ -51,15 +52,12 @@
   .title span { display: inline-block; transition: transform .9s var(--ease), opacity .5s; }
   .hero { position: absolute; left: 50%; top: 22.5cqw; width: 38cqw; transform: translate(-50%, 0) rotate(-6deg); filter: drop-shadow(0 2.2cqw 2cqw rgba(60,40,20,.28)); z-index: 3; }
   .floor { position: absolute; left: 50%; top: 46cqw; width: 30cqw; height: 2.4cqw; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(0,0,0,.18), transparent); }
-  .shooter { position: absolute; left: 8cqw; top: 23.5cqw; width: 34cqw; z-index: 3; pointer-events: none; }
-  .shooterFloor { position: absolute; left: 16cqw; top: 49.6cqw; width: 14.8cqw; height: 4.9cqw; background: radial-gradient(closest-side, rgba(0,0,0,.26), transparent); }
-  .phone { position: absolute; top: 31cqw; width: 30cqw; aspect-ratio: 800 / 390; border-radius: 2.4cqw; background: #111; padding: .55cqw; box-shadow: 0 1.5cqw 3cqw rgba(0,0,0,.25); }
-  .phone .scr { width: 100%; height: 100%; border-radius: 1.9cqw; overflow: hidden; }
-  .phone img { width: 100%; height: 118%; object-fit: cover; object-position: 50% 0; display: block; }
-  .phone::before { content: ''; position: absolute; top: 50%; width: .9cqw; height: 3.6cqw; transform: translateY(-50%); background: #111; border-radius: 1cqw; z-index: 1; }
-  .phone.r::before { right: 1.1cqw; }
-  /* 창이 16:9보다 넓어도 폰은 창 끝에 반쯤 걸리게: 화면 바깥 여백만큼 더 민다 */
-  .phone.r { right: calc(-13cqw - (100vw - 100cqw) / 2); transform: rotate(10deg); }
+  .shooter { position: absolute; left: 16.5cqw; top: 40.35cqw; width: 15cqw; padding: 0; z-index: 3; transform-origin: 40% 88%; }
+  .shooter img { display: block; width: 100%; }
+  .shooter i { position: absolute; left: 81.5%; top: 20%; width: 4.4cqw; height: 4.4cqw; opacity: 0; transform: translate(-50%, -50%); background: radial-gradient(circle, #fff 12%, #ffe08a 34%, #ff8a2b 62%); clip-path: polygon(50% 0, 58% 34%, 84% 14%, 68% 42%, 100% 50%, 68% 58%, 84% 86%, 58% 66%, 50% 100%, 42% 66%, 16% 86%, 32% 58%, 0 50%, 32% 42%, 16% 14%, 42% 34%); }
+  .shooterFloor { position: absolute; left: 20cqw; top: 51.85cqw; width: 6.5cqw; height: 2.2cqw; background: radial-gradient(closest-side, rgba(0,0,0,.26), transparent); }
+  .homeFx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+  .stage.pre .hero, .stage.pre .title, .stage.pre .floor { opacity: 0; }
   .entry { position: absolute; left: 50%; bottom: 2.6cqw; transform: translateX(-50%); width: max-content; display: flex; flex-direction: column; align-items: center; gap: 1.3cqw; z-index: 4; }
   .tabs { display: flex; align-items: center; gap: 2cqw; font-size: 1.3cqw; font-weight: 600; color: #a29d93; }
   .tabs button { white-space: nowrap; padding-bottom: .3cqw; color: inherit; }
@@ -229,8 +227,7 @@
   .stage:not([data-s="home"]) .nav { transform: translateY(-3cqw); }
   .stage:not([data-s="home"]) .title span:nth-child(odd) { transform: translateY(-14cqw); }
   .stage:not([data-s="home"]) .title span:nth-child(even) { transform: translateY(-11cqw); }
-  .stage:not([data-s="home"]) .shooter { transform: translateX(-30cqw); }
-  .stage:not([data-s="home"]) .phone.r { transform: translateX(30cqw) rotate(10deg); }
+  .stage:not([data-s="home"]) .shooter { transition-delay: .25s; }   /* 쏘는 모습이 보인 뒤 사라진다 */
   .stage:not([data-s="home"]) .entry { transform: translate(-50%, 2cqw); }
   .stage[data-s="lobby"] .lobby > * { opacity: 1; transform: none; pointer-events: auto; }
   .stage[data-s="lobby"] .lobby .board { transition-delay: 1s; }
@@ -325,7 +322,7 @@
 </style>
 </head>
 <body>
-<div class="stage" id="stage" data-s="home">
+<div class="stage pre" id="stage" data-s="home">
   <div class="range"><canvas id="cv" width="1920" height="1080"></canvas><div class="shade"></div></div>
 
   <section class="home" aria-label="첫 화면">
@@ -350,10 +347,10 @@
       <div class="opt"><span>날씨</span><div class="chips" data-set="weather" data-opts="맑음,해질녘,비,눈,야간,랜덤" data-unit=""></div></div>
     </div>
     <h1 class="title" aria-label="클레이샷"><span>클</span><span>레</span><span>이</span><span>샷</span></h1>
-    <div class="floor"></div>
+    <div class="floor" id="floor"></div>
     <img class="hero" id="hero" src="assets/clay-hero.png" alt="">
-    <div class="shooterFloor"></div><img class="shooter" src="assets/home-shooter.webp" alt="">
-    <div class="phone r"><div class="scr"><img src="assets/home-r.png" alt="트랩하우스 위로 날아가는 클레이"></div></div>
+    <div class="shooterFloor"></div><button class="shooter" id="shooter" type="button" aria-label="클레이 쏘기"><img src="assets/home-shooter.webp" alt=""><i></i></button>
+    <canvas class="homeFx" id="homeFx" aria-hidden="true"></canvas>
     <div class="entry" id="entry"></div>
     <div class="bk" id="bk" hidden><span id="bkText"></span><button type="button" id="bkSave">백업 파일 저장</button></div>
   </section>

@@ -4,6 +4,7 @@ import { createRange } from './src/range.mjs'
 import { hostLink } from './src/link.mjs'
 import { sanitizeMessage } from './src/protocol.mjs'
 import { createSound } from './src/sound.mjs'
+import { createHomeFx } from './src/home-fx.mjs'
 import { parseSettings, sanitizeSettings, LEVELS } from './src/settings.mjs'
 import { fitZero, applyZero, zeroTargets, onScreenCm } from './src/zero.mjs'
 import { sanitizeRoster, classesOf, studentsOf } from './src/roster.mjs'
@@ -53,6 +54,9 @@ range.setShowAim(false)
 let geo = screenGeometry(settings)
 if (local) window.__range = range   // 개발용: 자동 점검 스크립트가 조준을 대신한다
 let sound = null
+const homeFx = createHomeFx({ stage, hero, floor: $('floor'), shooter: $('shooter'), canvas: $('homeFx'), letters: [...document.querySelectorAll('.title span')], sound: () => sound })
+hero.decode().catch(() => {}).then(() => { stage.classList.remove('pre'); if (stage.dataset.s === 'home') homeFx.intro() })
+$('shooter').addEventListener('click', () => { sound ||= createSound(); sound.unlock(); homeFx.shoot() })
 const practiceOpts = () => { const { label, ...v } = LEVELS[settings.mode === 'team' || settings.mode === 'duel' ? 'normal' : settings.level]; return v }   // 대결은 모두 같은 조건(보통)
 
 function setSettings(next) {
@@ -328,14 +332,15 @@ function enterLobby() {
   link = hostLink({ code, signal, onPeer: (id) => { const st = session.studentOf(id); if (!st) return sendRoster(id); rejoined(st.id); sendSeat(id) }, onMessage })
   if (local) window.__host = { code, session: () => session, game: () => game, banner, range }
   range.setOptions(practiceOpts()); applyWeather()
-  // 큰 클레이가 돌며 작아져 트랩하우스 안으로 들어가고, 그 자리에 사격장이 열린다
+  homeFx.stop(); homeFx.fire()
+  // 쏘고 나면 큰 클레이가 돌며 작아져 트랩하우스 안으로 들어가고, 그 자리에 사격장이 열린다
   const s = stage.getBoundingClientRect(), h = hero.getBoundingClientRect()
   const dx = s.left + s.width * 0.5 - (h.left + h.width / 2), dy = s.top + s.height * 0.355 - (h.top + h.height / 2)
   hero.animate([
     { transform: 'translate(-50%, 0) rotate(-6deg) scale(1)', opacity: 1 },
     { transform: `translate(calc(-50% + ${dx * 0.6}px), ${dy * 0.35}px) rotate(-30deg) scale(.45)`, opacity: 1, offset: 0.55 },
     { transform: `translate(calc(-50% + ${dx}px), ${dy}px) rotate(-60deg) scale(.04)`, opacity: 0 },
-  ], { duration: 1300, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' })
+  ], { duration: 1300, delay: 120, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'both' })
   stage.dataset.s = 'lobby'
   renderLobby()
 }
@@ -347,6 +352,7 @@ $('back').addEventListener('click', () => {
   hero.getAnimations().forEach((a) => a.cancel())
   stage.dataset.s = 'home'
   renderHome()
+  homeFx.stop(); homeFx.arrive(350)
 })
 
 function renderLobby() {
