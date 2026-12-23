@@ -16,8 +16,8 @@
   body:has(.stage[data-s="home"])::before { opacity: .5; }
   /* 사대 입장·사격: 16:9 바깥 양옆도 같은 사격장을 흐리고 살짝 어둡게 이어 붙인다 */
   /* 세로는 창 높이에 딱 맞추고 가로만 늘려서, 하늘·잔디 경계가 가운데 사격장과 같은 높이에 온다 */
-  body:has(.stage:not([data-s="home"])) { background: linear-gradient(180deg, #8eabc6 0%, #b9c3c4 28%, #7c7d4f 36%, #5f6a35 100%); }
-  body:has(.stage:not([data-s="home"]))::before { opacity: 1; background-size: 100% calc(100% - 80px); background-repeat: no-repeat; filter: blur(22px) brightness(.92); }
+  body:has(.stage:not([data-s="home"])) { background: var(--side) center / 100% 100% no-repeat; }
+  body:has(.stage:not([data-s="home"]))::before { opacity: 1; background-image: var(--side); background-size: 100% calc(100% - 80px); background-repeat: no-repeat; filter: blur(22px) brightness(.92); }
   .stage[data-s="home"] { overflow: visible; background: transparent; }
   .stage:not([data-s="home"]) { transition: background-color .3s 1.5s; }   /* 사격장이 다 떠오를 때까지 종이색이 앞을 막지 않게 */
   body { display: grid; place-items: center; color: var(--ink2); }

@@ -48,6 +48,8 @@ function applyWeather() {
   sky.setWeather(w); range.setBg(tinted.get(w))
   // Blender로 따로 렌더한 날씨 배경: 고른 날씨만 그때 받는다(받는 동안은 색 보정 배경)
   const file = RENDERED[w]
+  // 16:9 바깥 양옆 여백도 같은 날씨로
+  document.body.style.setProperty('--side', `url(${file || 'assets/range-3.jpg'})`)
   if (file && !tinted.get(w).rendered) load(file).then((img) => { img.rendered = true; tinted.set(w, img); if (sky.weather() === w) range.setBg(img) }).catch(() => {})
 }
 const RENDERED = { 해질녘: 'assets/range-dusk.jpg', 비: 'assets/range-rain.jpg', 눈: 'assets/range-snow.jpg', 야간: 'assets/range-night.jpg' }
