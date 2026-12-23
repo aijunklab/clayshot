@@ -76,3 +76,9 @@ test('관전 예측 화면', () => {
   assert.equal(phoneView({ phase: 'gres', gres: { name: '김서준', hit: true, ok: true, pts: 40, right: 3, n: 5 } }).title, '예측 성공! +10')
   assert.match(phoneView({ phase: 'gres', gres: { name: '김서준', hit: false, ok: null, pts: 0, right: 3, n: 5 } }).body, /5명 중 3명/)
 })
+
+test('영점 3발을 다 쏘면 4/3이 아니라 결과를 보라고 한다', () => {
+  assert.match(phoneView({ phase: 'zero', shotsLeft: 1 }).title, /3\/3/)
+  const v = phoneView({ phase: 'zero', shotsLeft: 0 })
+  assert.doesNotMatch(v.title, /4\/3/); assert.match(v.title, /다 쐈어요/); assert.match(v.body, /큰 화면/)
+})

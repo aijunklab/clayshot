@@ -26,7 +26,7 @@ export function phoneView({ phase, shotsLeft = 2, result, seat, lv, coach, tint,
     case 'perm': return { title: '핸드폰이 총이 됩니다', body: '기울이면 큰 화면의 조준점이 움직여요. 먼저 센서를 켜 주세요.', button: '센서 켜기' }
     case 'nosensor': return { title: '조준 센서가 없어요', body: '이 기기는 조준 센서를 쓸 수 없어요. 선생님께 말하고 예비 기기를 쓰세요.' }
     case 'calib': return { title: '영점 맞추기', body: '총처럼 들고 큰 화면의 트랩하우스 위를 겨눈 채로 누르세요. 클레이가 나오는 네모난 기계 집이에요.', button: '트랩하우스 위를 겨눴어요' }
-    case 'zero': return { title: `영점사격 ${4 - (shotsLeft ?? 3)}/3`, body: '조준점은 보이지 않아요. 핸드폰 윗면을 큰 화면의 표적에 똑바로 겨누고 화면을 누르세요.' }
+    case 'zero': return shotsLeft === 0 ? { title: '영점사격 3발 다 쐈어요', body: '큰 화면에서 결과를 확인하세요.' } : { title: `영점사격 ${4 - (shotsLeft ?? 3)}/3`, body: '조준점은 보이지 않아요. 핸드폰 윗면을 큰 화면의 표적에 똑바로 겨누고 화면을 누르세요.' }
     case 'aim':
       if (load && load.shells < 2) return { title: '탄 두 발을 넣어요', body: '탄을 누르면 들어가요.' }
       if (load) return load.close ? { title: '', body: '' } : { title: '총을 닫아요', body: '위로 쓸어 올려요.' }
