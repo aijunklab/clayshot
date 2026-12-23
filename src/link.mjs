@@ -2,7 +2,7 @@
 // signal: { write(path, v), push(path, v), remove(path), watch(path, cb) -> 구독 해제 }
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
 // 학교 랜선 PC와 LTE 폰은 직접 못 붙는다: Cloudflare 중계(TURN, 서울 근처)를 키 발급 Worker에서 받아 쓴다
-export const TURN_URL = ''
+export const TURN_URL = 'https://clayshot-1.jun2ok99.workers.dev'
 export async function loadIce(url = TURN_URL, fetchFn = globalThis.fetch) {
   if (!url) return false
   try {

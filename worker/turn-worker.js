@@ -6,9 +6,12 @@ export default {
   async fetch(req, env) {
     const origin = req.headers.get('Origin') || ''
     if (!ALLOW.includes(origin)) return new Response('forbidden', { status: 403 })
-    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+    // 붙여넣을 때 섞인 빈칸·줄바꿈은 떼어 낸다
+    const id = (env.TURN_KEY_ID || '').trim(), token = (env.TURN_KEY_TOKEN || '').trim()
+    if (!id || !token) return Response.json({ error: 'missing', id: !!id, token: !!token }, { status: 500, headers: { 'Access-Control-Allow-Origin': origin } })
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${id}/credentials/generate-ice-servers`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.TURN_KEY_TOKEN}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ ttl: 86400 }),
     })
     return new Response(await r.text(), { status: r.status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin, 'Cache-Control': 'no-store' } })
