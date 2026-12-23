@@ -314,3 +314,16 @@ test('총구 연기는 클레이보다 뒤에 그려지고 끝나면 사라진�
   r.tick(2000); ctx.calls.length = 0; r.tick(2016)
   assert.ok(!ctx.calls.some((c) => c[0] === 'drawImage' && c[1].name === 'blast'))
 })
+
+test('쏘기 전 영점은 조준점을 보여 준다', () => {
+  const ctx = fakeCtx()
+  const r = createRange(ctx, cam, assets)
+  r.setShowAim(false)
+  r.setZeroView({ targets: [{ px: 300, py: 300 }], current: 0, marks: [], aim: true })
+  r.tick(16)
+  assert.ok(ctx.calls.some((c) => c[0] === 'arc' && c[3] === r.reticleRadius()))
+})
+test('pace는 클레이 시간을 늦춘다', () => {
+  const t = (pace) => { const r = createRange(fakeCtx(), cam, assets, { pace }); r.launch('center', half, 0); r.tick(50); return r.simTime() }
+  assert.ok(t(1) > 0 && Math.abs(t(0.5) - t(1) / 2) < 1e-9)
+})

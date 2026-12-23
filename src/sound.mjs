@@ -23,8 +23,19 @@ export function createSound() {
   return {
     clear: () => tones([523, 659, 784, 1047]),
     stop: () => tones([392, 330, 262], 0.16),
-    unlock: () => ctx.resume(),
+    // 아이폰은 무음 스위치를 켜 두면 웹 소리를 막는다: 음악처럼 '재생'으로 알리면 난다(iOS 17+).
+    // 전화·화면 꺼짐 뒤엔 소리가 멈춘 채로 남아서 누를 때마다 다시 깨운다
+    unlock() {
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch {}
+      if (ctx.state !== 'running') ctx.resume().catch(() => {})
+    },
     shot() {
+      // 핸드폰 스피커는 낮은 소리를 거의 못 낸다: 잘 들리는 중간 소리를 더해 크게, 180Hz로 폰 몸통이 울리게
+      burst({ sec: 0.3, filter: 'bandpass', freq: 1300, gain: 3, decay: 0.22 })
+      const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain()
+      o.type = 'square'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.2)
+      g.gain.setValueAtTime(0.7, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22)
+      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.25)
       burst({ sec: 0.6, filter: 'lowpass', freq: 900, gain: 1.4, decay: 0.45 })
       burst({ sec: 0.1, filter: 'highpass', freq: 2500, gain: 0.6, decay: 0.06 })
     },

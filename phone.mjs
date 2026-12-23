@@ -35,6 +35,9 @@ function render() {
   $('app').dataset.gun = !gun ? '' : load ? 'open' : 'closed'
   ;[...$('gun').children].forEach((im, i) => im.classList.toggle('on', i === gunFrame(load)))
   $('load').hidden = !load || load.shells >= 2
+  // 아이폰엔 웹 진동 기능이 없다. 손가락이 진짜 스위치를 누를 때만 톡 하고 울려서, 쏘는 동안 투명한 스위치를 화면에 깐다.
+  // 울림은 손을 뗄 때 나므로 결과 화면으로 넘어가도 잠깐 남겨 둔다
+  $('tap').hidden = !!navigator.vibrate || !['zero', 'aim', 'pull', 'flying', 'result'].includes(state.phase) || !!load
   $('swipe').hidden = !load || load.shells < 2 || load.close > 0
   $('again').hidden = state.phase !== 'aim' || !!load
   $('shells').hidden = state.phase !== 'flying'
@@ -81,7 +84,7 @@ const makeLink = () => phoneLink({
     else if (m.t === 'seat') {
       state.seat = m
       if (!m.turn) { center = null; go('wait') }
-      else if (!SEATED.includes(state.phase) && state.phase !== 'turn' && state.phase !== 'me') { navigator.vibrate?.([200, 100, 200]); go('turn') }
+      else if (!SEATED.includes(state.phase) && state.phase !== 'turn' && state.phase !== 'me') { navigator.vibrate?.([200, 100, 200]); sound?.clear(); go('turn') }
       else render()
     }
     else if (m.t === 'state' && m.phase === 'wait') go('wait', { tint: null })
@@ -99,7 +102,7 @@ const makeLink = () => phoneLink({
     else if (m.t === 'gres' && ['guess', 'gres'].includes(state.phase)) { if (m.ok) navigator.vibrate?.([40, 40, 40]); go('gres', { gres: m }) }
     else if (m.t === 'me') { clearTimeout(resultTimer); showMe(m) }
     else if (m.t === 'result') {
-      if (m.hit) navigator.vibrate?.([30, 40, 80])
+      if (m.hit) navigator.vibrate ? navigator.vibrate([30, 40, 80]) : sound?.smash(m.smoke)   // 아이폰은 진동 대신 소리로
       go('result', { result: m, lv: null })
       clearTimeout(resultTimer)
       resultTimer = setTimeout(() => go('wait'), 1500)   // 다음 차례는 큰 화면이 'aim'으로 알려 준다
@@ -151,6 +154,8 @@ async function standOnPad() {
   if (forward) return go('calib')
   setTimeout(() => go(forward ? 'calib' : 'nosensor'), 2000)
 }
+
+document.addEventListener('pointerdown', () => sound?.unlock())
 
 // 주소창을 가리고 폰 전체를 총으로. 누른 순간에만 켤 수 있어 사대에 선 동안은 풀려도 다음 누르기에 다시 켠다
 // 아이폰 사파리엔 이 기능이 없어 그대로 둔다. 눕혀 휘둘러도 화면이 돌지 않게 세로로 잠근다

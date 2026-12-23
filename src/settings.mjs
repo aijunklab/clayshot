@@ -1,16 +1,19 @@
 // 큰 화면 설정. localStorage와 입력칸에서 오는 값이라 범위를 벗어나면 기본값·경계값으로 돌린다
-// 연습 난이도: 선생님은 숫자 대신 이 셋 중에서 고른다. hitBox = 크게 그린 클레이 중 명중으로 쳐 주는 비율(0이면 실제 크기)
+// 연습 난이도: 선생님은 숫자 대신 이 넷 중에서 고른다. hitBox = 크게 그린 클레이 중 명중으로 쳐 주는 비율(0이면 실제 크기)
 export const LEVELS = Object.freeze({
-  easy: { label: '쉬움', speed: 22, patternScale: 1.8, lead: false, hitBox: 1 },
-  normal: { label: '보통', speed: 28, patternScale: 1.2, lead: false, hitBox: 0.3 },   // 12-22 교사 시험: 0.45는 살짝 쉬움
-  hard: { label: '어려움', speed: 32, patternScale: 1, lead: true, hitBox: 0 },
+  // 12-23 학생 3명 시험: 보통(0.3)은 화면에서 반지름 2cm라 많이 어려워했다 → 입문을 새로 두고 쉬움·보통을 넓혔다
+  // pace = 클레이 시간의 빠르기. 던지는 속도만 낮추면 금방 땅에 떨어져서, 같은 길을 천천히 날게 한다
+  intro: { label: '입문', speed: 22, patternScale: 2.6, lead: false, hitBox: 1.6, pace: 0.55 },
+  easy: { label: '쉬움', speed: 22, patternScale: 2.1, lead: false, hitBox: 1.2, pace: 0.7 },
+  normal: { label: '보통', speed: 26, patternScale: 1.6, lead: false, hitBox: 0.7, pace: 0.85 },
+  hard: { label: '어려움', speed: 32, patternScale: 1, lead: true, hitBox: 0, pace: 1 },
 })
 const levelValues = (k) => { const { label, ...v } = LEVELS[k]; return v }
 export const withLevel = (s, level) => ({ ...s, level, ...levelValues(level) })
 
 // 기다리는 학생(다음 차례)이 지금 쏘는 친구를 보며 누르는 체크 항목. 교사가 수업 설정에서 고친다
 export const COACH_ITEMS = Object.freeze(['견착하고 멈췄나요', '풀 뒤 서두르지 않고 따라갔나요', '총구를 앞쪽으로 유지했나요'])
-export const DEFAULT_SETTINGS = Object.freeze(withLevel({ widthM: 1.4, distanceM: 3.5, pullDelay: 1.15, holdCheck: true, mode: 'practice', shots: 10, evalRounds: 1, evalClays: 10, teamClays: 5, duelClays: 5, coachItems: COACH_ITEMS, weather: '맑음', lastClass: null }, 'normal'))
+export const DEFAULT_SETTINGS = Object.freeze(withLevel({ widthM: 1.4, distanceM: 3.5, pullDelay: 1.15, holdCheck: true, mode: 'practice', shots: 10, evalRounds: 1, evalClays: 10, teamClays: 5, duelClays: 5, coachItems: COACH_ITEMS, weather: '맑음', lastClass: null }, 'intro'))
 export const PRACTICE_LEVELS = Object.freeze(Object.keys(LEVELS))
 const MODE_KEYS = ['zero', 'practice', 'stage', 'eval', 'team', 'duel']
 const SHOTS = [5, 10, 15, 25]

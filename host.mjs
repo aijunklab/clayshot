@@ -180,7 +180,7 @@ function sendSeat(peerId) {
   const st = session.studentOf(peerId)
   if (!st) return sendRoster(peerId)
   const cur = session.isCurrent(st.id)
-  link.send(peerId, { t: 'seat', name: st.name, squad: st.squad, pad: cur ? padOf(st.id) : null, turn: cur, note: cur ? '' : session.lineup() ? (settings.mode === 'duel' ? '1대1 선수로 뽑히면 진동이 울려요.' : '선생님이 부르면 진동이 울려요.') : `지금 ${session.current()}조가 쏘고 있어요. 기다려요.` })
+  link.send(peerId, { t: 'seat', name: st.name, squad: st.squad, pad: cur ? padOf(st.id) : null, turn: cur, note: cur ? '' : session.lineup() ? (settings.mode === 'duel' ? '1대1 선수로 뽑히면 알려 줘요.' : '선생님이 부르면 알려 줘요.') : `지금 ${session.current()}조가 쏘고 있어요. 기다려요.` })
 }
 
 function onMessage(id, raw) {
@@ -225,13 +225,12 @@ function onMessage(id, raw) {
     if (game && sid === game.active && range.flying()) game.voidClay = true   // 쏘던 중 다시 연결됨: 그 클레이는 무효
     enqueueZero(sid)
   } else if (m.t === 'fire') {
-    if (game && !zeroing) recoil = 1
-    if (zeroing?.sid === sid) zeroShot()
-    else if (game?.duel && range.flying()) { const k = game.duel.pair.indexOf(sid); if (k >= 0 && range.fire(k)) muzzleBlast(k) }
+    if (zeroing?.sid === sid) { if (zeroing.i < 3) { recoil = 1; sound?.shot(); muzzleBlast() } zeroShot() }
+    else if (game?.duel && range.flying()) { const k = game.duel.pair.indexOf(sid); if (k >= 0 && range.fire(k)) { sound?.shot(); muzzleBlast(k) } }
     else if (game && sid === game.active && range.flying()) {
       game.shotsThisClay++
       const r = range.fire()
-      if (r) muzzleBlast()
+      if (r) { recoil = 1; sound?.shot(); muzzleBlast() }
       if (r && !r.hit) { game.lastMiss = r.missM; game.lastSide = r.miss; if (r.mark && settings.mode !== 'eval') range.markMiss(r.mark) }
     }
   } else if (m.t === 'ready' && game && sid === game.active && !zeroing && !game.busy && session.statusOf(sid) === 'ready' && settings.mode !== 'zero') callFor(sid)
@@ -283,11 +282,17 @@ function pumpZero() {
   if (zeroing || !zeroQueue.length || (game && (range.flying() || pulling || game.busy))) return
   startZero(zeroQueue.shift())
 }
+// 총열은 늘 보이고, 조준점은 쏘기 전 영점에서만. 무엇을 할지 큰 화면에 계속 써 둔다
+function showZero(z) {
+  const aim = settings.mode !== 'zero', where = ['가운데', '왼쪽', '오른쪽'][z.i]
+  range.setZeroView({ targets: z.targets.map(uvToPx), current: z.i < 3 ? z.i : -1, marks: z.marks, aim,
+    guide: where && `${z.i + 1}/3  ${where} 표적에 ${aim ? '조준점을' : '총열을'} 맞추고 핸드폰을 누르세요` })
+}
 function startZero(sid) {
   const targets = zeroTargets(range.holdPoint())
   zeroing = { sid, i: 0, targets, samples: [], marks: [] }
   aimOwner = sid; aimFilter.reset(); snapNext = true
-  range.setZeroView({ targets: targets.map(uvToPx), current: 0, marks: [] })
+  showZero(zeroing)
   callout(`${padOf(sid)}번 사대 ${nameOf(sid)} 영점사격`, '', 2400)
   send(sid, { t: 'state', phase: 'zero' })
   renderLobby()
@@ -300,7 +305,7 @@ function zeroShot() {
   z.marks.push(uvToPx(anglesToScreen(hitAt, geo)))
   callout(`${Math.round(onScreenCm(geo, t, hitAt))}cm`, '', 900)
   z.i++
-  range.setZeroView({ targets: z.targets.map(uvToPx), current: z.i < 3 ? z.i : -1, marks: z.marks })
+  showZero(z)
   if (z.i < 3) return
   const fit = fitZero(z.samples, geo), cm = Math.round(fit.groupCm)
   if (fit.ok) {
@@ -1025,7 +1030,7 @@ const gun = document.querySelector('.gun'), cv = $('cv')
 function moveGun(t) {
   const dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0; lastT = t
   recoil *= Math.exp(-dt / 0.12)
-  if (stage.dataset.s !== 'game' || game?.duel) { gun.style.translate = gun.style.rotate = ''; return }
+  if (!zeroing && (stage.dataset.s !== 'game' || game?.duel)) { gun.style.translate = gun.style.rotate = ''; return }
   const p = gunPose(range.aimPx(0))
   gun.style.translate = `${((p.x - 960) / 19.2).toFixed(2)}% ${((p.y - 1080) / 10.8 + recoil * 5).toFixed(2)}%`
   gun.style.rotate = `${((p.rot * 180) / Math.PI - recoil * 1.5).toFixed(2)}deg`
@@ -1033,7 +1038,7 @@ function moveGun(t) {
 // 총구 자리: moveGun이 총 그림을 옮기고 돌린 만큼 따라간다. 1대1은 총 그림이 없어 화면 아래 좌우에서 나온다
 function muzzleBlast(k = 0) {
   let x = cv.width * (k ? 0.7 : 0.3), y = cv.height
-  if (!game?.duel) {
+  if (zeroing || !game?.duel) {
     const p = gunPose(range.aimPx(0))
     x = p.x + 371 * Math.sin(p.rot); y = p.y - 371 * Math.cos(p.rot)
   }

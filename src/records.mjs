@@ -3,7 +3,7 @@ import { sanitizeRoster } from './roster.mjs'
 
 const MAX = 20000
 const MODE_KO = { zero: '영점사격', practice: '연습', stage: '스테이지', eval: '평가' }
-const LEVEL_KO = { easy: '쉬움', normal: '보통', hard: '어려움', eval: '평가', stage: '스테이지', zero: '-' }
+const LEVEL_KO = { intro: '입문', easy: '쉬움', normal: '보통', hard: '어려움', eval: '평가', stage: '스테이지', zero: '-' }
 const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi
 
 function valid(x) {

@@ -19,7 +19,7 @@ const AIM_TAU = 0.03   // 조준 원이 폰 값을 따라가는 시간(초): 짧
 export function createRange(ctx, cam, assets, opts = {}) {
   const [W, H] = cam.resolution
   const f = (cam.lensMm / cam.sensorMm) * W
-  let options = { lead: true, patternScale: 1, speed: 30, hitBox: 0, ...opts }
+  let options = { lead: true, patternScale: 1, speed: 30, hitBox: 0, pace: 1, ...opts }
   let clay = null, simT = 0, lastMs = null, shots = 0, resolved = true, slowUntil = 0
   let bgImg = assets.bg, layer = null, windNow = 0   // 날씨로 보정한 배경, 분위기 층(sky.mjs), 이번 클레이 바람
   // 조준점마다 aim(그리기·판정용, 매 장면 target을 따라감)과 target(폰이 마지막으로 보낸 값). 1대1이면 둘
@@ -93,6 +93,12 @@ export function createRange(ctx, cam, assets, opts = {}) {
         ctx.fillStyle = '#f26a1b'; ctx.beginPath(); ctx.arc(t.px, t.py, 8, 0, Math.PI * 2); ctx.fill()
       })
       ctx.globalAlpha = 1
+      if (zeroView.guide) {
+        ctx.save(); ctx.font = "700 40px Pretendard, 'Malgun Gothic', sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        const w = ctx.measureText(zeroView.guide).width + 72
+        ctx.fillStyle = 'rgba(20,20,20,.82)'; ctx.fillRect(W / 2 - w / 2, 172, w, 76)
+        ctx.fillStyle = '#fff'; ctx.fillText(zeroView.guide, W / 2, 211); ctx.restore()
+      }
       for (const m of zeroView.marks) {
         ctx.fillStyle = '#111'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3
         ctx.beginPath(); ctx.arc(m.px, m.py, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
@@ -142,7 +148,8 @@ export function createRange(ctx, cam, assets, opts = {}) {
       } else drawShard(ctx, assets.shards, q)
     }
     ctx.globalAlpha = 1
-    if (zeroView || !showAim) return   // 영점사격 중에는 조준점을 숨긴다: 화면을 보고 맞추면 영점이 안 된다
+    // 쏘기 전 영점은 조준점을 보여 준다(12-23 학생 시험: 안 보이면 무엇을 하는지 모른다). 탄착군을 겨루는 영점사격 모드만 숨긴다
+    if (zeroView ? !zeroView.aim : !showAim) return
     // 조준 표시: 원(= 산탄이 퍼지는 범위) + 바깥 눈금 4개 + 가운데 점. 멀리서도 보이게 검은 테두리를 먼저 깐다
     aims.forEach((_, k) => drawReticle(k))
   }
@@ -225,7 +232,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
       if (duelHit && !resolved && tMs - duelHit.at >= TIE_MS) resolve({ ...duelHit.out, by: duelHit.by, final: true })
       const rate = tMs < slowUntil ? SLOWMO.rate : 1
       if (clay && !resolved) {
-        simT += dt * rate
+        simT += dt * rate * options.pace
         const c = clayAt(clay, simT)
         // 50m를 넘으면 산탄이 닿지 않는다(judgeShot과 같은 거리). 그 자리에서 사라져 '늦었다'를 알려 준다
         if (!c.alive || Math.hypot(c.pos[0] - cam.pos[0], c.pos[1] - cam.pos[1], c.pos[2] - cam.pos[2]) > MAX_SHOT_M) resolve({ hit: false, smoke: false, missM: Infinity, final: true, by: [] })

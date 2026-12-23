@@ -51,6 +51,7 @@ test('단계마다 눈에 띄게 어려워진다: 1단계는 연습 쉬움, 6단
   assert.equal(stageParams(5).lead, false); assert.equal(stageParams(6).lead, true)
   for (let n = 7; n <= 10; n++) assert.ok(stageParams(n).speed > stageParams(n - 1).speed && stageParams(n).patternScale < stageParams(n - 1).patternScale, `${n}단계`)
   assert.deepEqual(stageParams(99), stageParams(10))
+  for (let n = 1; n <= 10; n++) assert.ok(stageParams(n).pace > 0 && stageParams(n).pace <= 1, `${n}단계 pace`)
 })
 
 test('8단계부터는 5개 중 4개를 맞혀야 통과, 진행 상황을 알려 준다', () => {

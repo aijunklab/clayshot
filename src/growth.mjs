@@ -1,5 +1,5 @@
 // 학생 한 명의 성장: 날짜별 명중률(연습·평가 합침), 최고 기록. 큰 화면과 폰이 같은 그래프를 그린다
-export const LEVEL_KO = { easy: '쉬움', normal: '보통', hard: '어려움', eval: '평가' }
+export const LEVEL_KO = { intro: '입문', easy: '쉬움', normal: '보통', hard: '어려움', eval: '평가' }
 const pad = (n) => String(n).padStart(2, '0')
 export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
 const short = (k) => `${Number(k.slice(5, 7))}.${Number(k.slice(8))}`

@@ -16,11 +16,11 @@ test('parseSettings survives corrupt JSON', async () => {
   const { parseSettings } = await import('../src/settings.mjs')
   assert.deepEqual(parseSettings('{oops'), DEFAULT_SETTINGS)
 })
-test('default is the normal practice level', () => {
-  assert.equal(DEFAULT_SETTINGS.level, 'normal')
+test('default is the intro practice level', () => {
+  assert.equal(DEFAULT_SETTINGS.level, 'intro')
   assert.deepEqual(
     [DEFAULT_SETTINGS.speed, DEFAULT_SETTINGS.patternScale, DEFAULT_SETTINGS.lead, DEFAULT_SETTINGS.hitBox],
-    [LEVELS.normal.speed, LEVELS.normal.patternScale, LEVELS.normal.lead, LEVELS.normal.hitBox])
+    [LEVELS.intro.speed, LEVELS.intro.patternScale, LEVELS.intro.lead, LEVELS.intro.hitBox])
 })
 test('pull delay is clamped to 0..3 seconds', () => {
   assert.equal(sanitizeSettings({ pullDelay: 9 }).pullDelay, 3)
@@ -50,7 +50,11 @@ test('withLevel applies a level and keeps the room setup', () => {
   const s = withLevel({ ...DEFAULT_SETTINGS, widthM: 2.2 }, 'hard')
   assert.deepEqual([s.level, s.speed, s.lead, s.widthM], ['hard', LEVELS.hard.speed, true, 2.2])
 })
-test('unknown level falls back to normal', () => assert.equal(sanitizeSettings({ level: 'insane' }).level, 'normal'))
+test('unknown level falls back to intro', () => assert.equal(sanitizeSettings({ level: 'insane' }).level, 'intro'))
+test('levels get tighter and faster step by step', () => {
+  const l = ['intro', 'easy', 'normal', 'hard'].map((k) => LEVELS[k])
+  for (let i = 1; i < l.length; i++) assert.ok(l[i].hitBox < l[i - 1].hitBox && l[i].patternScale < l[i - 1].patternScale && l[i].pace > l[i - 1].pace)
+})
 
 test('평가: 라운드 수 1~4, 라운드당 클레이 5/10/15/25', () => {
   assert.equal(DEFAULT_SETTINGS.evalRounds, 1); assert.equal(DEFAULT_SETTINGS.evalClays, 10)

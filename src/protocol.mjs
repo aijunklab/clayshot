@@ -5,7 +5,7 @@ export const TINTS = ['blue', 'red']
 const PHASES = ['calib', 'zero', 'wait', 'aim', 'pull', 'flying']
 const str = (s, max) => typeof s === 'string' && s.length <= max
 // 그래프 점: 날짜 '12.1', 명중률 0~100, 난이도 글자. 폰이 SVG 문자열로 그리니 모양을 꽉 막는다
-const dayItem = (x) => x && typeof x.d === 'string' && /^\d{1,2}\.\d{1,2}$/.test(x.d) && Number.isInteger(x.r) && x.r >= 0 && x.r <= 100 && ['쉬움', '보통', '어려움', '평가'].includes(x.l)
+const dayItem = (x) => x && typeof x.d === 'string' && /^\d{1,2}\.\d{1,2}$/.test(x.d) && Number.isInteger(x.r) && x.r >= 0 && x.r <= 100 && ['입문', '쉬움', '보통', '어려움', '평가'].includes(x.l)
 const bestItem = (x) => x && str(x.k, 12) && str(x.v, 12) && str(x.d, 12)
 export const MISS = ['behind', 'ahead', 'high', 'low', 'left', 'right']   // 클레이 기준 산탄이 지나간 쪽
 const rosterItem = (x) => x && str(x.id, 12) && str(x.label, 30) && typeof x.taken === 'boolean'

@@ -50,8 +50,8 @@
   .menu button { text-align: left; padding: .8cqw 1cqw; border-radius: .6cqw; font-size: 1.15cqw; font-weight: 700; }
   .menu button small { display: block; font-size: .9cqw; font-weight: 500; color: var(--sub2); margin-top: .15cqw; }
   .menu button:hover { background: #f3f1ec; }
-  .menu .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3cqw; }
-  .menu .row button { text-align: center; }
+  .menu .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3cqw; }
+  .menu .row button { text-align: center; padding-inline: 0; }
   .menu [aria-checked="true"], .menu [aria-checked="true"]:hover { background: var(--ink2); color: #fff; }
   .menu .opt { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .5cqw 1cqw; padding: .6cqw 1cqw .9cqw; margin: -.1cqw 0 .2cqw; background: #f6f5f1; border-radius: .6cqw; font-size: 1cqw; color: var(--sub2); font-weight: 600; }
   .menu .chips { display: flex; gap: .3cqw; }
@@ -262,6 +262,9 @@
   .stage[data-s="game"] .game .card { pointer-events: auto; }
   .st[title] { cursor: pointer; }
   .stage[data-s="game"] .game .gun { transform: translateY(-8%); transition-delay: .2s; }
+  /* 사대 입장 화면에서 영점을 쏠 때도 총열이 보인다. 사대 칸은 총보다 앞 */
+  .stage.zeroing[data-s="lobby"] .game .gun { opacity: 1; transform: translateY(-8%); }
+  .stage.zeroing[data-s="lobby"] .lobby .pads { z-index: 1; }
   .stage[data-s="game"] .game .card { transform: none; transition-delay: .35s; }
 
   /* ---------- 패널 (모드 말고: 수업 설정, 순위, 기록과 평가지) ---------- */
@@ -355,7 +358,7 @@
     </nav>
     <div class="menu" id="menu" role="radiogroup" aria-label="모드" hidden>
       <button type="button" role="radio" data-mode="zero">영점사격<small>표적 3발로 영점 맞추기</small></button>
-      <div class="row"><button type="button" role="radio" data-mode="practice" data-level="easy">연습 쉬움</button><button type="button" role="radio" data-mode="practice" data-level="normal">연습 보통</button><button type="button" role="radio" data-mode="practice" data-level="hard">연습 어려움</button></div>
+      <div class="row"><button type="button" role="radio" data-mode="practice" data-level="intro">연습 입문</button><button type="button" role="radio" data-mode="practice" data-level="easy">연습 쉬움</button><button type="button" role="radio" data-mode="practice" data-level="normal">연습 보통</button><button type="button" role="radio" data-mode="practice" data-level="hard">연습 어려움</button></div>
       <div class="opt" data-show="practice"><span>1인당 클레이</span><div class="chips" data-set="shots" data-opts="5,10,15,25" data-unit="개"></div></div>
       <button type="button" role="radio" data-mode="stage">스테이지<small>단계를 깨며 점수 겨루기. 갈수록 빠르고 빡빡해요</small></button>
       <button type="button" role="radio" data-mode="eval">평가<small>모두 같은 조건, 클레이당 2발, 기록 저장</small></button>
