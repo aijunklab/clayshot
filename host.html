@@ -215,6 +215,7 @@
   .stage[data-s="home"] .call { display: none; }
   .boxes i.o::before { border-color: var(--clay) !important; }
   .call.hit::before { content: ''; display: inline-block; width: .9cqw; height: .9cqw; border-radius: 50%; background: var(--clay); margin-right: .7cqw; vertical-align: .1cqw; }
+  .call.hit { font-size: calc(1.5cqw + var(--combo, 0) * .4cqw); }   /* 연속 명중일수록 크게 */
   .call.show { animation: pop .35s cubic-bezier(.2,1.6,.4,1) both; }
   @keyframes pop { from { transform: translateX(-50%) scale(.7); opacity: 0; } }
   .card { position: absolute; left: 0; right: 0; bottom: 0; height: 15.5%; background: #fbfaf6; display: grid; grid-template-columns: repeat(5, 1fr) 13cqw; border-top: .15cqw solid #1a1a1a; transform: translateY(100%); }

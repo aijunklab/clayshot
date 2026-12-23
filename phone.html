@@ -48,7 +48,9 @@
   .app[data-gun="closed"] .main p { font-size: 16px; }
   .app:not([data-gun=""]) .again { color: #fff; background: rgba(18, 26, 21, .84); border-radius: 8px; padding: 10px 16px; text-decoration: none; }
   .tap:not([hidden]) { display: block; position: absolute; inset: 0; opacity: 0; }
-  .again { position: relative; z-index: 1; }
+  /* 쏘는 엄지에서 먼 오른쪽 위 */
+  .again { position: absolute; z-index: 2; right: 20px; top: calc(max(16px, env(safe-area-inset-top)) + 34px); }
+  .app .again.sure { background: var(--clay); }
   .load:not([hidden]) { display: contents; }
   .load button { position: absolute; z-index: 1; bottom: 8dvh; left: 2vw; width: 20vw; height: 29dvh; padding: 0; background: none; transition: transform .26s cubic-bezier(.4, 0, .8, .6), opacity .08s .22s; }
   .load button + button { left: auto; right: 2vw; }
@@ -114,6 +116,7 @@
 <body>
 <main class="app" id="app" data-phase="perm">
   <div class="gun" id="gun" aria-hidden="true"></div>
+  <button class="again" id="again" type="button" hidden>영점 다시</button>
   <label class="tap" id="tap" hidden aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
   <div class="load" id="load" hidden><button type="button" aria-label="탄 넣기"><img src="assets/gun/shell.webp" alt=""></button><button type="button" aria-label="탄 넣기"><img src="assets/gun/shell.webp" alt=""></button></div>
   <svg class="swipe" id="swipe" hidden viewBox="0 0 34 150" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 146V6M4 20 17 5l13 15"/></svg>
@@ -140,7 +143,6 @@
   </div>
   <div class="actions">
     <button class="btn" id="action" type="button"></button>
-    <button class="again" id="again" type="button" hidden>영점 다시</button>
   </div>
 </main>
 <script type="module" src="phone.mjs"></script>

@@ -13,7 +13,7 @@ import { sanitizeRecords, addRecords } from './src/records.mjs'
 import { modeLabel, stageParams, stagePass, stageBonus, createStageRun, evalDirections, EVAL_LEVEL, STAGE } from './src/modes.mjs'
 import { createSession } from './src/session.mjs'
 import { openPanel, closePanel, saveBackup } from './src/host-panels.mjs'
-import { growthOf, prevDayRate } from './src/growth.mjs'
+import { growthOf, prevDayRate, comboOf } from './src/growth.mjs'
 import { MISS_SHORT, MISS_TIP } from './src/phone-view.mjs'
 import { createSky, tintedBg, pickWeather } from './src/sky.mjs'
 
@@ -552,8 +552,8 @@ function beginTurn(sid) {
   if (settings.mode === 'zero') { range.setShowAim(false); return startZero(sid) }
   range.setShowAim(true)
   callout(`${padOf(sid)}번 ${nameOf(sid)}`, '', 1500)
-  // 첫 클레이 때 한 번만 장전부터. 평가는 총이 닫힌 채로 시작한다
-  send(sid, { t: 'state', phase: 'aim', ...(p.clays === 0 && settings.mode !== 'eval' ? { load: true } : {}) })
+  // 클레이마다 장전부터(12-23 학생 의견). 평가는 총이 닫힌 채로 시작한다
+  send(sid, { t: 'state', phase: 'aim', ...(settings.mode !== 'eval' ? { load: true } : {}) })
 }
 
 // 다음 차례 학생이 지금 쏘는 친구를 체크한다(영점사격 모드, 혼자 남았을 때, 항목이 없을 때는 없음)
@@ -657,7 +657,11 @@ range.onResolve((r) => {
       stage.classList.remove('shake', 'shake-big'); void stage.offsetWidth; stage.classList.add(r.smoke ? 'shake-big' : 'shake')
       // 스테이지는 얻은 점수를 같이(통과 보너스는 띠에서 따로)
       const gain = settings.mode === 'stage' ? p.run.state().score - scoreBefore - (lvBanner?.up || lvBanner?.all ? stageBonus(lvBanner.n) : 0) : 0
-      callout(`${r.smoke ? '스모크볼' : '명중'}${gain ? ` +${gain}` : ''}`, 'hit', 1300)
+      // 평가는 흔들리지 않게 연속 명중을 알리지 않는다
+      const combo = settings.mode === 'eval' ? 0 : comboOf(p.res)
+      if (combo > 1) setTimeout(() => sound?.combo(combo), 180)
+      $('call').style.setProperty('--combo', combo > 1 ? Math.min(combo, 6) : 0)
+      callout(`${combo > 1 ? `${combo}연속 ` : ''}${r.smoke ? '스모크볼' : '명중'}${gain ? ` +${gain}` : ''}`, 'hit', 1300)
     } else {
       // 평가 중엔 빗나간 쪽을 말하지 않는다(끝나고 폰에 가장 많은 실수만)
       const sk = r.miss ?? game.lastSide, cm = settings.mode === 'practice' && Number.isFinite(game.lastMiss) && game.lastMiss < 0.6 ? `${Math.round(game.lastMiss * 100)}cm` : ''

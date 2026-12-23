@@ -1,4 +1,6 @@
 // 학생 한 명의 성장: 날짜별 명중률(연습·평가 합침), 최고 기록. 큰 화면과 폰이 같은 그래프를 그린다
+// 연속 명중: 이 학생이 마지막으로 놓친 뒤 몇 개를 이어 맞혔나
+export const comboOf = (res) => res.length - 1 - res.lastIndexOf(false)
 export const LEVEL_KO = { intro: '입문', easy: '쉬움', normal: '보통', hard: '어려움', eval: '평가' }
 const pad = (n) => String(n).padStart(2, '0')
 export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }

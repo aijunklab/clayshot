@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { growthOf, prevDayRate, chartSvg } from '../src/growth.mjs'
+import { growthOf, prevDayRate, chartSvg, comboOf } from '../src/growth.mjs'
 
 const at = (m, d, h = 10) => new Date(2026, m - 1, d, h).getTime()
 const r = (o) => ({ sid: '3-4-1', mode: 'practice', level: 'normal', clays: 10, hits: 5, first: 3, score: 5, group: null, ...o })
@@ -34,4 +34,8 @@ test('chartSvg는 점 하나여도 그린다', () => {
   assert.equal(chartSvg([]), '')
   const s = chartSvg([{ d: '12.1', r: 40, l: '보통' }])
   assert.match(s, /<svg/); assert.doesNotMatch(s, /NaN/)
+})
+
+test('연속 명중은 마지막으로 놓친 뒤부터 센다', () => {
+  assert.deepEqual([[], [false], [true], [true, false, true, true], [true, true, true]].map(comboOf), [0, 0, 1, 2, 3])
 })

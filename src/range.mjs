@@ -13,6 +13,7 @@ const ROOF = [0, 15, 0.9]   // trap.mjs의 발사 위치
 const HOLD_PX = 130
 const MIN_PX = 50             // 멀어져도 이보다 작게 그리면 뒷줄에서 찾을 수 없다
 const SLOWMO = { ms: 200, rate: 0.25 }
+const HIT_STOP_MS = 100       // 명중 순간 잠깐 멈췄다 터진다: 맞은 맛
 const BLAST_PX = 560          // 총구 불꽃·연기 그림의 너비
 const AIM_TAU = 0.03   // 조준 원이 폰 값을 따라가는 시간(초): 짧을수록 빠르지만 덜 부드럽다
 
@@ -20,7 +21,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
   const [W, H] = cam.resolution
   const f = (cam.lensMm / cam.sensorMm) * W
   let options = { lead: true, patternScale: 1, speed: 30, hitBox: 0, pace: 1, ...opts }
-  let clay = null, simT = 0, lastMs = null, shots = 0, resolved = true, slowUntil = 0
+  let clay = null, simT = 0, lastMs = null, shots = 0, resolved = true, slowUntil = 0, stopUntil = 0
   let bgImg = assets.bg, layer = null, windNow = 0   // 날씨로 보정한 배경, 분위기 층(sky.mjs), 이번 클레이 바람
   // 조준점마다 aim(그리기·판정용, 매 장면 target을 따라감)과 target(폰이 마지막으로 보낸 값). 1대1이면 둘
   let aims = [{ aim: { u: 0, v: 0 }, target: null }]
@@ -230,7 +231,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
       const kk = 1 - Math.exp(-dt / AIM_TAU)
       for (const a of aims) if (a.target) a.aim = { u: a.aim.u + (a.target.u - a.aim.u) * kk, v: a.aim.v + (a.target.v - a.aim.v) * kk }
       if (duelHit && !resolved && tMs - duelHit.at >= TIE_MS) resolve({ ...duelHit.out, by: duelHit.by, final: true })
-      const rate = tMs < slowUntil ? SLOWMO.rate : 1
+      const rate = tMs < stopUntil ? 0 : tMs < slowUntil ? SLOWMO.rate : 1
       if (clay && !resolved) {
         simT += dt * rate * options.pace
         const c = clayAt(clay, simT)
@@ -279,7 +280,8 @@ export function createRange(ctx, cam, assets, opts = {}) {
       if (r.hit) {
         const p = project(cam, clayAt(clay, simT).pos)
         if (p) burst(p.px, p.py, (f * CLAY_D * SHOW_SCALE) / p.depth, r.smoke)
-        if (r.smoke) slowUntil = lastMs + SLOWMO.ms
+        stopUntil = lastMs + HIT_STOP_MS
+        if (r.smoke) slowUntil = stopUntil + SLOWMO.ms
       }
       if (out.final) resolve(out)
       return out

@@ -35,7 +35,7 @@ const shapes = {
   gres: (m) => str(m.name, 20) && typeof m.hit === 'boolean' && (m.ok === null || typeof m.ok === 'boolean') && [m.pts, m.right, m.n].every((x) => Number.isInteger(x) && x >= 0 && x <= 99990) && (m.top === undefined || (str(m.top, 20) && Number.isInteger(m.tp) && m.tp >= 0 && m.tp <= 99990)) &&
     { name: m.name, hit: m.hit, ok: m.ok, pts: m.pts, right: m.right, n: m.n, ...(m.top ? { top: m.top, tp: m.tp } : {}) },
   stage: (m) => Number.isInteger(m.n) && m.n >= 1 && m.n <= 10 && typeof m.ok === 'boolean' && { n: m.n, ok: m.ok },
-  // load: 이 사수의 첫 클레이라 탄부터 넣는다
+  // load: 탄부터 넣고 총을 닫는다
   // 1대1: shots = 클레이당 발 수, tint = 내 조준점 색
   state: (m) => PHASES.includes(m.phase) && (m.shots === undefined || [1, 2].includes(m.shots)) && (m.tint === undefined || TINTS.includes(m.tint)) && (m.load === undefined || m.load === true) &&
     { phase: m.phase, ...(m.shots ? { shots: m.shots } : {}), ...(m.tint ? { tint: m.tint } : {}), ...(m.load ? { load: true } : {}) },

@@ -44,6 +44,18 @@ export function createSound() {
       burst({ sec: 0.05, filter: 'highpass', freq: 1800, gain: 0.8, decay: 0.04 })
       burst({ sec: 0.05, filter: 'bandpass', freq: 900, gain: 0.6, decay: 0.05, delay: 0.07 })
     },
+    // 연속 명중: 이어 맞힐수록 높아지는 세 음
+    combo: (n) => { const k = 2 ** (Math.min(n - 2, 8) / 12); tones([523 * k, 659 * k, 784 * k], 0.07) },
+    // 총을 꺾어 여는 철컥, 이어서 빈 탄피가 바닥에 떨어지는 팅
+    eject(n = 1) {
+      burst({ sec: 0.05, filter: 'bandpass', freq: 1500, gain: 1, decay: 0.05 })
+      for (let i = 0; i < n; i++) [0, 0.16, 0.25].forEach((d, j) => {
+        const t = ctx.currentTime + 0.28 + i * 0.13 + d, o = ctx.createOscillator(), g = ctx.createGain()
+        o.frequency.value = 3100 + i * 420
+        g.gain.setValueAtTime(0.35 / (j + 1), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12)
+        o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.13)
+      })
+    },
     // 탄이 약실에 들어가는 딸깍
     load: () => burst({ sec: 0.06, filter: 'bandpass', freq: 2600, gain: 0.6, decay: 0.05 }),
     // 클레이가 던져지는 휙 소리

@@ -103,6 +103,8 @@ const makeLink = () => phoneLink({
     else if (m.t === 'me') { clearTimeout(resultTimer); showMe(m) }
     else if (m.t === 'result') {
       if (m.hit) navigator.vibrate ? navigator.vibrate([30, 40, 80]) : sound?.smash(m.smoke)   // 아이폰은 진동 대신 소리로
+      const spent = 2 - state.shotsLeft
+      if (!state.tint && spent > 0) setTimeout(() => sound?.eject(spent), 450)   // 총성과 깨지는 소리가 지나간 뒤
       go('result', { result: m, lv: null })
       clearTimeout(resultTimer)
       resultTimer = setTimeout(() => go('wait'), 1500)   // 다음 차례는 큰 화면이 'aim'으로 알려 준다
@@ -221,7 +223,18 @@ $('notMe').addEventListener('click', () => {
   state.seat = null
   go('pick')
 })
-$('again').addEventListener('click', () => { center = null; go('calib') })
+// 쏘다가 잘못 누르는 일이 잦아 두 번 눌러야 다시 맞춘다
+let againTimer = 0
+function askAgain(on) {
+  clearTimeout(againTimer)
+  $('again').classList.toggle('sure', on)
+  $('again').textContent = on ? '한 번 더 누르면 다시 맞춰요' : '영점 다시'
+  if (on) againTimer = setTimeout(() => askAgain(false), 2500)
+}
+$('again').addEventListener('click', () => {
+  if (!$('again').classList.contains('sure')) return askAgain(true)
+  askAgain(false); center = null; go('calib')
+})
 
 // 장전: 탄 두 발을 누르고, 위로 쓸어 올려 닫는다
 function startAim(load) {
