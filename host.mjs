@@ -121,6 +121,7 @@ const panelCtx = {
 }
 
 // ---------- 연결 ----------
+if (!local) await (await import('./src/link.mjs')).loadIce()
 const signal = local ? (await import('./src/signal-local.mjs')).createLocalSignal() : (await import('./src/signal-firebase.mjs')).createFirebaseSignal()
 let link = null, session = null, clsLabel = ''
 const aimFilter = createAimFilter()

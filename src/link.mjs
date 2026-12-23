@@ -1,6 +1,18 @@
 // 핸드폰 ↔ 큰 화면 연결. WebRTC 직접 연결을 먼저 시도하고, 열리지 않으면 Firebase 경로를 중계로 쓴다
 // signal: { write(path, v), push(path, v), remove(path), watch(path, cb) -> 구독 해제 }
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+// 학교 랜선 PC와 LTE 폰은 직접 못 붙는다: Cloudflare 중계(TURN, 서울 근처)를 키 발급 Worker에서 받아 쓴다
+export const TURN_URL = ''
+export async function loadIce(url = TURN_URL, fetchFn = globalThis.fetch) {
+  if (!url) return false
+  try {
+    const r = await fetchFn(url, { signal: AbortSignal.timeout(3000) })
+    const list = (await r.json()).iceServers
+    if (!Array.isArray(list) || !list.length) return false
+    ICE.iceServers = [...ICE.iceServers, ...list]
+    return true
+  } catch { return false }   // 못 받으면 지금처럼 STUN + Firebase 중계로 간다
+}
 export const rtcFactory = () => new RTCPeerConnection(ICE)
 
 // 목록 경로에서 처음 보는 항목만 넘긴다

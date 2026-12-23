@@ -108,3 +108,11 @@ test('host message sent right on join reaches the phone even before any link is 
   await tick(); await tick(); await tick()
   assert.deepEqual(got, [{ t: 'pick', id: '2-3-1' }])
 })
+
+test('loadIce: 주소가 없거나 실패하면 false, 받으면 true', async () => {
+  const { loadIce } = await import('../src/link.mjs')
+  assert.equal(await loadIce(''), false)
+  assert.equal(await loadIce('x', async () => { throw new Error('net') }), false)
+  assert.equal(await loadIce('x', async () => ({ json: async () => ({ iceServers: [] }) })), false)
+  assert.equal(await loadIce('x', async () => ({ json: async () => ({ iceServers: [{ urls: 'turn:turn.cloudflare.com:3478' }] }) })), true)
+})

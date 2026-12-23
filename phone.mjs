@@ -51,6 +51,7 @@ function render() {
 }
 const go = (phase, extra = {}) => { Object.assign(state, { phase }, extra); render() }
 
+if (!local) await (await import('./src/link.mjs')).loadIce()
 const signal = local ? (await import('./src/signal-local.mjs')).createLocalSignal() : (await import('./src/signal-firebase.mjs')).createFirebaseSignal()
 const makeLink = () => phoneLink({
   code, peerId, signal,
