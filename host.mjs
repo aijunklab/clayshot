@@ -44,7 +44,11 @@ function applyWeather() {
   const w = settings.mode === 'eval' ? '맑음' : pickWeather(settings.weather)
   if (!tinted.has(w)) tinted.set(w, tintedBg(bg, w))
   sky.setWeather(w); range.setBg(tinted.get(w))
+  // Blender로 따로 렌더한 날씨 배경: 고른 날씨만 그때 받는다(받는 동안은 색 보정 배경)
+  const file = RENDERED[w]
+  if (file && !tinted.get(w).rendered) load(file).then((img) => { img.rendered = true; tinted.set(w, img); if (sky.weather() === w) range.setBg(img) }).catch(() => {})
 }
+const RENDERED = { 눈: 'assets/range-snow.jpg' }
 range.setShowAim(false)
 let geo = screenGeometry(settings)
 if (local) window.__range = range   // 개발용: 자동 점검 스크립트가 조준을 대신한다
