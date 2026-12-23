@@ -1,12 +1,18 @@
 // 영점사격: 표적 3개를 핸드폰으로 겨눠 쏘고, 탄착으로 영점과 감도를 보정한다
 // 보정 모델: 화면 각도 = k × 핸드폰 각도 + b (k는 좌우·상하 공통 감도, b는 축별 영점)
+import { wrap } from './aim.mjs'
+
 const GROUP_MAX_CM = 15
 const K_RANGE = [0.5, 2]
 const SIDE_U = 0.55
 
 export const zeroTargets = (hold) => [{ u: hold.u, v: hold.v }, { u: hold.u - SIDE_U, v: hold.v }, { u: hold.u + SIDE_U, v: hold.v }]
 
-export const applyZero = (z, a) => ({ yaw: z.k * a.yaw + z.by, pitch: z.k * a.pitch + z.bp })
+// 폰의 좌우 방향은 기준이 없어 기다리는 동안 흘러간다(상하는 중력이 잡아 준다).
+// 지금 폰이 향한 쪽(a)을 화면의 yaw로 다시 잡는다. 감도와 상하 영점은 그대로
+export const recenterYaw = (z, a, yaw) => ({ ...z, cy: a.yaw, by: yaw })
+
+export const applyZero = (z, a) => ({ yaw: z.k * wrap(a.yaw - (z.cy ?? 0)) + z.by, pitch: z.k * a.pitch + z.bp })
 
 // 각도 오차 → 화면 위 거리(cm)
 const onScreenCm = (geo, t, p) => 100 * geo.distanceM * Math.hypot(Math.tan(t.yaw) - Math.tan(p.yaw), Math.tan(t.pitch) - Math.tan(p.pitch))

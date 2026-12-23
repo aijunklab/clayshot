@@ -14,6 +14,9 @@ const shapes = {
   aim: (m) => num(m.yaw, Math.PI) && num(m.pitch, Math.PI) && { yaw: m.yaw, pitch: m.pitch },
   calib: () => ({}),
   ready: () => ({}),
+  // 다시 붙은 폰에게: 영점 아직 갖고 있니? / 응·아니
+  zq: () => ({}),
+  za: (m) => typeof m.ok === 'boolean' && { ok: m.ok },
   fire: (m) => seqOk(m.seq) && { seq: m.seq },
   ping: (m) => seqOk(m.id) && { id: m.id },
   pong: (m) => seqOk(m.id) && { id: m.id },

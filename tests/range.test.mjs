@@ -327,3 +327,9 @@ test('pace는 클레이 시간을 늦춘다', () => {
   const t = (pace) => { const r = createRange(fakeCtx(), cam, assets, { pace }); r.launch('center', half, 0); r.tick(50); return r.simTime() }
   assert.ok(t(1) > 0 && Math.abs(t(0.5) - t(1) / 2) < 1e-9)
 })
+
+test('sideOff: 좌우만 크게 벗어났을 때만', () => {
+  const r = createRange(fakeCtx(), cam, assets), h = r.holdPoint()
+  const at = (du, dv) => { r.setAim({ u: h.u + du, v: h.v + dv }); return r.sideOff() }
+  assert.deepEqual([at(0, 0), at(-0.8, 0), at(-0.8, -1.2)], [false, true, false])
+})

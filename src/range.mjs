@@ -208,6 +208,8 @@ export function createRange(ctx, cam, assets, opts = {}) {
     markMiss({ ax, ay, cx, cy }) { particles.push({ kind: 'mark', x: ax, y: ay, cx, cy, vx: 0, vy: 0, life: 1.4, age: 0 }) },
     holdPoint: () => hold,
     setZeroView: (z) => { zeroView = z },
+    // 높이는 얼추 맞는데 좌우만 벗어남: 폰 방향이 흘러간 것
+    sideOff(k = 0, px = HOLD_PX) { const a = aimPxOf(k); return Math.abs(a.px - hold.px) > px && Math.abs(a.py - hold.py) <= 3 * HOLD_PX },
     nearHold() { const a = aimPxOf(0); return Math.hypot(a.px - hold.px, a.py - hold.py) <= HOLD_PX },
     clay: () => clay,
     simTime: () => simT,

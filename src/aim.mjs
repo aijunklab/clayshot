@@ -9,7 +9,7 @@ export function forwardFromOrientation(alpha, beta, gamma) {
 
 const heading = (f) => Math.atan2(f[0], f[1])
 const elevation = (f) => Math.asin(Math.max(-1, Math.min(1, f[2])))
-const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x))
+export const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x))
 
 export function aimAngles(forward, center) {
   return { yaw: wrap(heading(forward) - heading(center)), pitch: elevation(forward) - elevation(center) }

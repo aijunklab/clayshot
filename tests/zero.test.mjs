@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fitZero, applyZero, zeroTargets } from '../src/zero.mjs'
+import { fitZero, applyZero, recenterYaw, zeroTargets } from '../src/zero.mjs'
 
 const geo = { widthM: 1.4, heightM: 1.4 / (16 / 9), distanceM: 3.5 }
 const T = [{ yaw: 0, pitch: 0.05 }, { yaw: -0.15, pitch: 0.05 }, { yaw: 0.15, pitch: 0.05 }]
@@ -33,4 +33,11 @@ test('targets: trap house first, then left and right at the same height', () => 
   const ts = zeroTargets({ u: 0, v: 0.3 })
   assert.deepEqual(ts.map((p) => p.v), [0.3, 0.3, 0.3])
   assert.ok(ts[1].u < -0.4 && ts[2].u > 0.4 && ts[0].u === 0)
+})
+
+test('흘러간 좌우만 다시 잡고 감도와 상하는 그대로, 뒤쪽(±180°)을 넘어도 이어진다', () => {
+  const z = { k: 0.8, by: 0.02, bp: 0.01 }, now = { yaw: 3.1, pitch: 0.05 }
+  const r = recenterYaw(z, now, 0)
+  assert.deepEqual(applyZero(r, now), { yaw: 0, pitch: applyZero(z, now).pitch })
+  assert.ok(Math.abs(applyZero(r, { yaw: 3.1 + 0.1 - 2 * Math.PI, pitch: 0 }).yaw - 0.08) < 1e-9)
 })

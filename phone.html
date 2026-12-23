@@ -47,6 +47,7 @@
   .app[data-gun="closed"] .main h1 { font-size: 28px; margin-bottom: 4px; }
   .app[data-gun="closed"] .main p { font-size: 16px; }
   .app:not([data-gun=""]) .again { color: #fff; background: rgba(18, 26, 21, .84); border-radius: 8px; padding: 10px 16px; text-decoration: none; }
+  .mute { position: absolute; z-index: 2; left: 20px; right: 20px; top: 20dvh; padding: 10px 12px; text-align: center; border-radius: 8px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 700; pointer-events: none; }
   .tap:not([hidden]) { display: block; position: absolute; inset: 0; opacity: 0; }
   /* 쏘는 엄지에서 먼 오른쪽 위 */
   .again { position: absolute; z-index: 2; right: 20px; top: calc(max(16px, env(safe-area-inset-top)) + 34px); }
@@ -117,6 +118,7 @@
 <main class="app" id="app" data-phase="perm">
   <div class="gun" id="gun" aria-hidden="true"></div>
   <button class="again" id="again" type="button" hidden>영점 다시</button>
+  <p class="mute" id="mute" role="status" hidden>소리가 막혔어요. 화면을 한 번 더 톡 눌러 주세요.</p>
   <label class="tap" id="tap" hidden aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
   <div class="load" id="load" hidden><button type="button" aria-label="탄 넣기"><img src="assets/gun/shell.webp" alt=""></button><button type="button" aria-label="탄 넣기"><img src="assets/gun/shell.webp" alt=""></button></div>
   <svg class="swipe" id="swipe" hidden viewBox="0 0 34 150" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 146V6M4 20 17 5l13 15"/></svg>

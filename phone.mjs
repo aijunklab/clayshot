@@ -80,11 +80,12 @@ const makeLink = () => phoneLink({
     const m = sanitizeMessage(raw)
     if (!m) return
     if (m.t === 'ping') link.send({ t: 'pong', id: m.id })
+    else if (m.t === 'zq') link.send({ t: 'za', ok: !!center })
     else if (m.t === 'roster') { center = null; go('pick', { roster: m, asking: false }) }
     else if (m.t === 'seat') {
       state.seat = m
       if (!m.turn) { center = null; go('wait') }
-      else if (!SEATED.includes(state.phase) && state.phase !== 'turn' && state.phase !== 'me') { navigator.vibrate?.([200, 100, 200]); sound?.clear(); go('turn') }
+      else if (!SEATED.includes(state.phase) && state.phase !== 'turn' && state.phase !== 'me' && !center) { navigator.vibrate?.([200, 100, 200]); sound?.clear(); go('turn') }
       else render()
     }
     else if (m.t === 'state' && m.phase === 'wait') go('wait', { tint: null })
@@ -102,7 +103,8 @@ const makeLink = () => phoneLink({
     else if (m.t === 'gres' && ['guess', 'gres'].includes(state.phase)) { if (m.ok) navigator.vibrate?.([40, 40, 40]); go('gres', { gres: m }) }
     else if (m.t === 'me') { clearTimeout(resultTimer); showMe(m) }
     else if (m.t === 'result') {
-      if (m.hit) navigator.vibrate ? navigator.vibrate([30, 40, 80]) : sound?.smash(m.smoke)   // 아이폰은 진동 대신 소리로
+      if (m.hit) buzz(6)
+      if (m.hit) navigator.vibrate ? navigator.vibrate([60, 30, 200]) : sound?.smash(m.smoke)   // 아이폰은 진동 대신 소리로
       const spent = 2 - state.shotsLeft
       if (!state.tint && spent > 0) setTimeout(() => sound?.eject(spent), 450)   // 총성과 깨지는 소리가 지나간 뒤
       go('result', { result: m, lv: null })
@@ -124,7 +126,7 @@ function onOrientation(e) {
 
 const keepAwake = () => navigator.wakeLock?.request('screen').catch(() => {})
 // 화면이 꺼졌다 켜지면: 직접 연결은 끊긴 줄 모른 채 반쯤 죽어 있고(알아채기까지 최대 30초),
-// 주머니에 넣었다 빼면 방향도 틀어진다. 연결을 새로 맺고 영점부터 다시 잡는다
+// 연결만 새로 맺고 영점은 그대로 쓴다: 감도와 상하는 안 변하고, 틀어진 좌우는 풀을 누를 때 큰 화면이 다시 잡는다
 let wasHidden = false
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { wasHidden = true; return }
@@ -132,9 +134,6 @@ document.addEventListener('visibilitychange', () => {
   if (!wasHidden || !link) return
   wasHidden = false
   link.close(); link = makeLink()
-  clearTimeout(resultTimer)
-  // 내 기록을 보던 중이면 그 화면은 두고, 다음에 쏠 때 영점부터 다시 맞춘다
-  if (center) { center = null; if (state.phase !== 'me') go('calib') }
 })
 
 let sensorAsked = null
@@ -144,6 +143,7 @@ function turnOnSensor() {
     try {
       if (typeof DeviceOrientationEvent?.requestPermission === 'function' && (await DeviceOrientationEvent.requestPermission()) !== 'granted') return false
     } catch { return false }
+    sound.unlock()   // 허용 창이 뜨는 동안 아이폰이 소리를 멈춘다
     addEventListener('deviceorientation', onOrientation)
     keepAwake()
     return true
@@ -158,6 +158,14 @@ async function standOnPad() {
 }
 
 document.addEventListener('pointerdown', () => sound?.unlock())
+// 아이폰은 손을 뗀 탭에서만 소리를 켜 준다. 그래도 안 켜지면 알려서 볼륨 문제와 구별한다
+document.addEventListener('click', (e) => {
+  if (!sound || !e.isTrusted) return
+  sound.unlock(true)
+  setTimeout(() => { $('mute').hidden = sound.ok() }, 600)
+})
+// 아이폰 울림은 세기를 못 정한다: 톡을 이어 붙여 드르륵. iOS 26.5부터는 코드로 못 울려 손가락 탭의 톡 한 번만 난다
+const buzz = (n) => { if (!navigator.vibrate) for (let i = 0; i < n; i++) setTimeout(() => $('tap').click(), i * 45) }
 
 // 주소창을 가리고 폰 전체를 총으로. 누른 순간에만 켤 수 있어 사대에 선 동안은 풀려도 다음 누르기에 다시 켠다
 // 아이폰 사파리엔 이 기능이 없어 그대로 둔다. 눕혀 휘둘러도 화면이 돌지 않게 세로로 잠근다
@@ -238,6 +246,7 @@ $('again').addEventListener('click', () => {
 
 // 장전: 탄 두 발을 누르고, 위로 쓸어 올려 닫는다
 function startAim(load) {
+  clearTimeout(resultTimer)   // 늦게 온 결과의 타이머가 새 차례를 대기로 덮지 않게
   drag = null; aimSince = performance.now()
   for (const b of $('load').children) b.classList.remove('in')
   go('aim', { load: load ? { shells: 0, close: 0 } : null })
@@ -271,7 +280,7 @@ $('app').addEventListener('pointerdown', (e) => {
   if ((state.phase !== 'flying' && state.phase !== 'zero') || state.shotsLeft < 1) return
   e.preventDefault()
   link.send({ t: 'fire', seq: ++seq % 10000 })
-  sound?.shot(); navigator.vibrate?.(60)
+  sound?.shot(); navigator.vibrate?.(150); buzz(4)
   $('app').classList.remove('flash'); void $('app').offsetWidth; $('app').classList.add('flash')
   $('gun').getAnimations().forEach((a) => a.cancel())
   $('gun').animate([{ transform: 'none' }, { transform: 'translateY(6dvh) scale(1.03)', offset: 0.18 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' })

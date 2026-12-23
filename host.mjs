@@ -7,7 +7,7 @@ import { createSound } from './src/sound.mjs'
 import { createHomeFx } from './src/home-fx.mjs'
 import { createBlast, loadSheet } from './src/blast.mjs'
 import { parseSettings, sanitizeSettings, LEVELS } from './src/settings.mjs'
-import { fitZero, applyZero, zeroTargets, onScreenCm } from './src/zero.mjs'
+import { fitZero, applyZero, recenterYaw, zeroTargets, onScreenCm } from './src/zero.mjs'
 import { sanitizeRoster, classesOf, studentsOf } from './src/roster.mjs'
 import { sanitizeRecords, addRecords } from './src/records.mjs'
 import { modeLabel, stageParams, stagePass, stageBonus, createStageRun, evalDirections, EVAL_LEVEL, STAGE } from './src/modes.mjs'
@@ -195,6 +195,11 @@ function onMessage(id, raw) {
   }
   const sid = session.studentOf(id)?.id
   if (!sid) return
+  if (m.t === 'za') {
+    if (!zeroAsk.has(sid)) return
+    clearTimeout(zeroAsk.get(sid)); zeroAsk.delete(sid)
+    return m.ok ? resumed(sid) : rejoined(sid, false)
+  }
   if (m.t === 'g') { if (guess?.open && guess.of !== sid && !game?.order.includes(sid)) guess.votes.set(sid, m.v); return }
   if (m.t === 'cv') { if (game?.coach?.by === sid) game.coach.v = settings.coachItems.map((_, i) => m.v[i] ?? true); return }
   if (m.t === 'unpick') {
@@ -205,7 +210,8 @@ function onMessage(id, raw) {
   if (m.t === 'aim' && game?.duel && !zeroing) {
     const k = game.duel.pair.indexOf(sid), d = duelAim.get(sid)
     if (k < 0 || !d) return
-    const at = anglesToScreen(toScreenAngles(sid, d.f.feed(m, performance.now())), geo)
+    d.raw = d.f.feed(m, performance.now())
+    const at = anglesToScreen(toScreenAngles(sid, d.raw), geo)
     if (d.snap) { d.snap = false; range.setAim(at, k) } else range.steerAim(at, k)
   } else if (m.t === 'aim') {
     if (sid !== aimOwner) return
@@ -236,10 +242,20 @@ function onMessage(id, raw) {
   } else if (m.t === 'ready' && game && sid === game.active && !zeroing && !game.busy && session.statusOf(sid) === 'ready' && settings.mode !== 'zero') callFor(sid)
 }
 
-// 새로고침·화면 꺼짐으로 다시 붙은 학생: 폰이 영점을 잃었으니 다시 맞출 때까지 차례에서 뺀다
-function rejoined(sid) {
+const zeroAsk = new Map()   // 다시 붙은 학생 → 대답을 기다리는 타이머
+// 다시 붙은 학생: 화면만 꺼졌던 폰은 영점을 갖고 있으니 물어보고 이어 쏜다.
+// 새로고침한 폰은 영점을 잃었으니 다시 맞출 때까지 차례에서 뺀다
+function rejoined(sid, samePhone = true) {
   const s = session.statusOf(sid)
+  clearTimeout(zeroAsk.get(sid)); zeroAsk.delete(sid)
   if (!session.isCurrent(sid) || !s || s === 'done') return
+  if (samePhone && zeroFits.has(sid)) {
+    if (game?.active === sid && range.flying()) game.voidClay = true
+    const now = session
+    // 직접 연결이 안 되면 폰의 대답은 중계로 넘어간 뒤(5초)에야 온다
+    zeroAsk.set(sid, setTimeout(() => { if (session === now) rejoined(sid, false) }, 8000))
+    return send(sid, { t: 'zq' })
+  }
   zeroQueue = zeroQueue.filter((x) => x !== sid)
   if (zeroing?.sid === sid) cancelZero()
   session.setZeroing(sid, true); zeroFits.delete(sid)
@@ -254,6 +270,18 @@ function rejoined(sid) {
   // 큰 화면은 영점을 처음부터 다시 받는다. 폰도 맞추게 알려야 한다(안 알리면 폰은 영점 화면에서 멈춘 채로 남는다)
   send(sid, { t: 'state', phase: 'calib' })
   renderLobby(); renderCard()
+}
+// 영점이 남아 있는 폰: 하던 데서 잇는다
+function resumed(sid) {
+  if (!session.isCurrent(sid) || !game || game.duel || zeroing?.sid === sid) return
+  if (game.active !== sid || range.flying()) return send(sid, { t: 'state', phase: 'wait' })
+  if (!pulling) nextTurn()
+}
+// 폰 방향이 흘러가 좌우로 벗어났으면, 지금 겨눈 쪽을 트랩하우스로 다시 잡는다
+function fixDrift(sid, raw, k = 0, px) {
+  if (!raw || !zeroFits.has(sid) || !range.sideOff(k, px)) return
+  zeroFits.set(sid, recenterYaw(zeroFits.get(sid), raw, screenToAngles(range.holdPoint(), geo).yaw))
+  range.setAim(anglesToScreen(toScreenAngles(sid, raw), geo), k)
 }
 function endTurn() { guess = null; game.active = null; game.turnOpen = false; aimOwner = null; range.setShowAim(false) }
 function cancelZero() {
@@ -272,7 +300,7 @@ const uvToPx = ({ u, v }) => ({ px: ((u + 1) / 2) * 1920, py: ((1 - v) / 2) * 10
 function enqueueZero(sid) {
   if ((game && !game.per.has(sid)) || session.statusOf(sid) === 'done') return send(sid, { t: 'state', phase: 'wait' })
   session.setZeroing(sid, true)
-  zeroFits.delete(sid)
+  zeroFits.delete(sid); clearTimeout(zeroAsk.get(sid)); zeroAsk.delete(sid)
   if (zeroing?.sid === sid) return startZero(sid)
   if (!zeroQueue.includes(sid)) zeroQueue.push(sid)
   if (zeroQueue[0] !== sid || zeroing) send(sid, { t: 'state', phase: 'wait' })
@@ -436,7 +464,7 @@ function answerTransfer(ok) {
   const old = session.peerOf(r.sid)
   session.transfer(r.sid, r.peer)
   if (old) sendRoster(old)
-  rejoined(r.sid); sendSeat(r.peer)
+  rejoined(r.sid, false); sendSeat(r.peer)
   renderLobby()
 }
 $('bkSave').addEventListener('click', () => saveBackup(panelCtx))
@@ -605,6 +633,8 @@ const posePct = (p) => { const n = (p.cv ?? []).reduce((a, x) => a + x.n, 0); re
 
 function callFor(sid) {
   if (range.flying() || pulling) return
+  // 트랩하우스를 겨누고 누르는 순간이라, 흘러간 좌우 영점을 여기서 다시 잡는다
+  if (settings.holdCheck) fixDrift(sid, lastRaw)
   if (settings.holdCheck && !range.nearHold()) {
     callout('트랩하우스 위를 겨누고 누르세요', '', 1600)
     return send(sid, { t: 'state', phase: 'aim' })
@@ -803,6 +833,8 @@ function duelNext() {
   setTimeout(() => {
     pulling = false
     if (game !== g || d.pair.some((s) => session.statusOf(s) !== 'ready')) { if (game === g) game.busy = false; return }
+    // 1대1은 풀을 누르는 순간이 없어, 던지기 직전에 화면 끝 가까이 가 있으면 흘러간 것으로 본다
+    d.pair.forEach((s, k) => fixDrift(s, duelAim.get(s).raw, k, 480))
     range.launch(['left', 'center', 'right'][Math.floor(Math.random() * 3)], Math.random, performance.now())
     sound?.toss()
     d.pair.forEach((s, k) => send(s, { t: 'state', phase: 'flying', shots: 1, tint: TINT[k] }))

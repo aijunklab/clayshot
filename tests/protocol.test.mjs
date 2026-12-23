@@ -96,3 +96,9 @@ test('state: 장전 신호는 true만 통과', () => {
   assert.deepEqual(sanitizeMessage({ t: 'state', phase: 'aim', load: true }), { t: 'state', phase: 'aim', load: true })
   assert.equal(sanitizeMessage({ t: 'state', phase: 'aim', load: 'x' }), null)
 })
+
+test('다시 붙은 폰의 영점 묻고 답하기', () => {
+  assert.deepEqual(sanitizeMessage({ t: 'zq' }), { t: 'zq' })
+  assert.deepEqual(sanitizeMessage({ t: 'za', ok: true }), { t: 'za', ok: true })
+  assert.equal(sanitizeMessage({ t: 'za' }), null)
+})

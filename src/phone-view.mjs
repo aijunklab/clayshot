@@ -30,7 +30,7 @@ export function phoneView({ phase, shotsLeft = 2, result, seat, lv, coach, tint,
     case 'aim':
       if (load && load.shells < 2) return { title: '탄 두 발을 넣어요', body: '탄을 누르면 들어가요.' }
       if (load) return load.close ? { title: '', body: '' } : { title: '총을 닫아요', body: '위로 쓸어 올려요.' }
-      return { title: '누르면 풀!', body: '트랩하우스 위를 겨누고 화면을 누르세요.' }
+      return { title: '누르면 풀!', body: '네모난 트랩하우스 위를 겨누고 누르세요. 조준점이 옆으로 틀어졌어도 누르면 다시 맞아요.' }
     case 'pull': return { title: '풀!', body: '곧 클레이가 나가요. 그대로 겨누고 기다리세요.' }
     case 'flying': return { title: '쏘세요', body: `화면 아무 데나 누르면 발사. ${shotsLeft}발 남았어요.` }
     case 'result': {
