@@ -5,6 +5,7 @@ import { hostLink } from './src/link.mjs'
 import { sanitizeMessage } from './src/protocol.mjs'
 import { createSound } from './src/sound.mjs'
 import { createHomeFx } from './src/home-fx.mjs'
+import { createBlast } from './src/blast.mjs'
 import { parseSettings, sanitizeSettings, LEVELS } from './src/settings.mjs'
 import { fitZero, applyZero, zeroTargets, onScreenCm } from './src/zero.mjs'
 import { sanitizeRoster, classesOf, studentsOf } from './src/roster.mjs'
@@ -37,7 +38,8 @@ function toast(text, ms = 3200) { const t = $('toast'); t.textContent = text; t.
 // ---------- 사격장 ----------
 const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src })
 const [cams, bg, low, mid, high] = await Promise.all([fetch('assets/cams.json').then((r) => r.json()), load('assets/range-3.jpg'), load('assets/clay-low.png'), load('assets/clay-mid.png'), load('assets/clay-high.png')])
-const range = createRange($('cv').getContext('2d'), cams['3'], { bg, clay: { low, mid, high } }, settings)
+const shards = new Image(); shards.src = 'assets/clay-shards.webp'
+const range = createRange($('cv').getContext('2d'), cams['3'], { bg, clay: { low, mid, high }, blast: createBlast('assets/muzzle-first.webp'), dust: createBlast('assets/clay-dust.webp'), shards }, settings)
 const sky = createSky(1920, 1080), tinted = new Map()
 range.setLayer(sky.draw)
 // 사대에 들어갈 때 날씨를 정한다. 평가는 반마다 같은 조건이어야 해서 늘 맑음
@@ -54,7 +56,7 @@ range.setShowAim(false)
 let geo = screenGeometry(settings)
 if (local) window.__range = range   // 개발용: 자동 점검 스크립트가 조준을 대신한다
 let sound = null
-const homeFx = createHomeFx({ stage, hero, floor: $('floor'), shooter: $('shooter'), canvas: $('homeFx'), letters: [...document.querySelectorAll('.title span')], sound: () => sound })
+const homeFx = createHomeFx({ stage, hero, floor: $('floor'), shooter: $('shooter'), muzzle: $('muzzle'), canvas: $('homeFx'), letters: [...document.querySelectorAll('.title span')], sound: () => sound })
 // 제목이 기본 글씨체로 번쩍하지 않게 글씨체까지 기다린다. 인터넷이 느려도 1.5초면 연다
 Promise.race([Promise.allSettled([hero.decode(), document.fonts.ready]), new Promise((r) => setTimeout(r, 1500))]).then(() => { stage.classList.remove('pre'); if (stage.dataset.s === 'home') homeFx.arrive(420) })
 $('shooter').addEventListener('click', () => { sound ||= createSound(); sound.unlock(); homeFx.shoot() })
@@ -216,10 +218,11 @@ function onMessage(id, raw) {
   } else if (m.t === 'fire') {
     if (game && !zeroing) recoil = 1
     if (zeroing?.sid === sid) zeroShot()
-    else if (game?.duel && range.flying()) { const k = game.duel.pair.indexOf(sid); if (k >= 0) range.fire(k) }
+    else if (game?.duel && range.flying()) { const k = game.duel.pair.indexOf(sid); if (k >= 0 && range.fire(k)) muzzleBlast(k) }
     else if (game && sid === game.active && range.flying()) {
       game.shotsThisClay++
       const r = range.fire()
+      if (r) muzzleBlast()
       if (r && !r.hit) { game.lastMiss = r.missM; game.lastSide = r.miss; if (r.mark && settings.mode !== 'eval') range.markMiss(r.mark) }
     }
   } else if (m.t === 'ready' && game && sid === game.active && !zeroing && !game.busy && session.statusOf(sid) === 'ready' && settings.mode !== 'zero') callFor(sid)
@@ -331,7 +334,7 @@ function enterLobby() {
   $('codeHelp').textContent = `QR이 안 찍히면 ${new URL('p', location.href).href.replace(/^https?:\/\//, '')} 에 들어가 이 숫자를 넣어요`
   $('modeNote').textContent = `${clsLabel}, ${modeLabel(settings)} 모드`
   link = hostLink({ code, signal, onPeer: (id) => { const st = session.studentOf(id); if (!st) return sendRoster(id); rejoined(st.id); sendSeat(id) }, onMessage })
-  if (local) window.__host = { code, session: () => session, game: () => game, banner, range }
+  if (local) window.__host = { muzzleBlast, code, session: () => session, game: () => game, banner, range }
   range.setOptions(practiceOpts()); applyWeather()
   homeFx.stop(); homeFx.fire()
   // 쏘고 나면 큰 클레이가 돌며 작아져 트랩하우스 안으로 들어가고, 그 자리에 사격장이 열린다
@@ -1014,6 +1017,15 @@ function moveGun(t) {
   const a = range.aimPx(0), dx = a.px / cv.width - 0.5, dy = a.py / cv.height - 0.5
   gun.style.translate = `${(dx * 30).toFixed(2)}% ${(dy * 10 + recoil * 5).toFixed(2)}%`
   gun.style.rotate = `${(dx * 7 - recoil * 1.5).toFixed(2)}deg`
+}
+// 총구 자리: moveGun이 총 그림을 옮기고 돌린 만큼 따라간다. 1대1은 총 그림이 없어 화면 아래 좌우에서 나온다
+function muzzleBlast(k = 0) {
+  let x = cv.width * (k ? 0.7 : 0.3), y = cv.height
+  if (!game?.duel) {
+    const a = range.aimPx(0), dx = a.px / cv.width - 0.5, dy = a.py / cv.height - 0.5, r = (dx * 7 * Math.PI) / 180
+    x = 960 + dx * 576 - 69 * Math.cos(r) + 371 * Math.sin(r); y = 1080 + dy * 108 - 69 * Math.sin(r) - 371 * Math.cos(r)
+  }
+  range.blast(x, y, sky.weather() === '야간' ? 0.4 : 0.85)
 }
 const frame = (t) => { requestAnimationFrame(frame); frames++; range.tick(t); moveGun(t) }
 requestAnimationFrame(frame)

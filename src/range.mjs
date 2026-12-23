@@ -1,6 +1,8 @@
 // 큰 화면 사격장: 렌더 배경 위에 클레이·조준점·깨짐 효과를 그린다. 캔버스 좌표는 렌더 해상도(1920×1080) 그대로
 import { clayAt, project, rayFromScreen, judgeShot, launchClay } from './trap.mjs'
 import { clampToScreen } from './aim.mjs'
+import { BLAST_MS } from './blast.mjs'
+import { shatter, stepShard, drawShard } from './shards.mjs'
 
 const CLAY_D = 0.11
 const SHOW_SCALE = 20         // 실제 크기의 20배: 시험판에서 두 번 "훨씬 더 키우자"는 교사 피드백
@@ -11,6 +13,7 @@ const ROOF = [0, 15, 0.9]   // trap.mjs의 발사 위치
 const HOLD_PX = 130
 const MIN_PX = 50             // 멀어져도 이보다 작게 그리면 뒷줄에서 찾을 수 없다
 const SLOWMO = { ms: 200, rate: 0.25 }
+const BLAST_PX = 560          // 총구 불꽃·연기 그림의 너비
 const AIM_TAU = 0.03   // 조준 원이 폰 값을 따라가는 시간(초): 짧을수록 빠르지만 덜 부드럽다
 
 export function createRange(ctx, cam, assets, opts = {}) {
@@ -24,7 +27,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
   let shotsEach = 2, used = [0], duelHit = null   // duelHit: 1대1에서 먼저 맞힌 순간. 0.2초 안에 상대도 맞히면 무승부
   const TIE_MS = 200, DUEL_COLORS = ['#2f6bff', '#ff3b5c']
   let showAim = true
-  let particles = []
+  let particles = [], blasts = []
   const resolveCbs = []
 
   const resolve = (r) => { resolved = true; resolveCbs.forEach((cb) => cb(r)) }
@@ -33,21 +36,15 @@ export function createRange(ctx, cam, assets, opts = {}) {
     const n = smoke ? 140 : 90
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, s = (smoke ? 60 : 50) + Math.random() * (smoke ? 220 : 200)
-      particles.push({ kind: 'dust', x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, r: 1 + Math.random() * sizePx * 0.12, life: 0.9 + Math.random() * 0.8, age: 0 })
+      particles.push({ kind: 'dust', x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, r: 1 + Math.random() * sizePx * 0.03, life: 0.9 + Math.random() * 0.8, age: 0 })
     }
     // 터지는 순간의 섬광과 뭉게뭉게 퍼지는 가루 구름: 점만 흩어지면 맞은 맛이 안 난다
     particles.push({ kind: 'flash', x: px, y: py, vx: 0, vy: 0, r: sizePx * (smoke ? 1.8 : 1.5), life: 0.15, age: 0 })
     // 퍼져 나가는 충격파 고리: '펑'이 눈에 보이게
     particles.push({ kind: 'wave', x: px, y: py, vx: 0, vy: 0, r: sizePx * 0.5, grow: sizePx * (smoke ? 3.5 : 2.6), life: 0.35, age: 0 })
-    for (let i = 0, m = smoke ? 12 : 9; i < m; i++) {
-      const a = Math.random() * Math.PI * 2, s = 15 + Math.random() * 60
-      particles.push({ kind: 'puff', x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: sizePx * (0.35 + Math.random() * 0.35), grow: sizePx * (smoke ? 2.6 : 1.6), life: 1.1 + Math.random() * 0.7, age: 0 })
-    }
-    if (smoke) return
-    for (let i = 0; i < 9; i++) {
-      const a = -Math.PI / 2 + (i / 8 - 0.5) * 2.6 + (Math.random() - 0.5) * 0.4, s = 120 + Math.random() * 200
-      particles.push({ kind: 'shard', x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 20, w: sizePx * (0.25 + Math.random() * 0.35), piece: i % 3, life: 1.6, age: 0 })
-    }
+    particles.push({ kind: 'cloud', x: px, y: py, vx: 0, vy: 0, w: sizePx * (smoke ? 5 : 3.4), life: BLAST_MS / 1000, age: 0 })
+    // 정중앙에 맞으면 가루가 되고(잔 조각만), 아니면 큰 조각으로 깨진다
+    for (const p of shatter({ x: px, y: py, R: sizePx / 2, chips: smoke ? 30 : 16, big: !smoke, drift: 0 })) particles.push({ kind: 'shard', ...p })
   }
 
   function spriteFor(pos) {
@@ -65,6 +62,14 @@ export function createRange(ctx, cam, assets, opts = {}) {
     ctx.clearRect(0, 0, W, H)
     ctx.drawImage(bgImg, 0, 0, W, H)
     layer?.(ctx, lastMs ?? 0, windNow)
+    // 총구 불꽃과 연기: 클레이보다 먼저 그려서 절대 클레이를 가리지 않는다. 연기는 바람 부는 쪽으로 흐른다
+    for (const b of blasts) {
+      const img = assets.blast?.(b.age * 1000)
+      if (!img) continue
+      ctx.globalAlpha = b.age < 0.128 ? 1 : b.alpha
+      ctx.drawImage(img, b.x - BLAST_PX / 2 + windNow * 90 * b.age, b.y - BLAST_PX * 0.75 * 0.66, BLAST_PX, BLAST_PX * 0.75)
+      ctx.globalAlpha = 1
+    }
     if (clay && !resolved && !duelHit) {
       const { pos, alive } = clayAt(clay, simT)
       const p = alive && project(cam, pos)
@@ -130,12 +135,11 @@ export function createRange(ctx, cam, assets, opts = {}) {
       } else if (q.kind === 'dust') {
         ctx.globalAlpha = fade * 0.85
         ctx.fillStyle = '#f26a1b'
-        ctx.beginPath(); ctx.arc(q.x, q.y, q.r * (1 + q.age), 0, Math.PI * 2); ctx.fill()
-      } else {
-        ctx.save(); ctx.globalAlpha = fade; ctx.translate(q.x, q.y); ctx.rotate(q.rot)
-        ctx.drawImage(assets.clay.mid, q.piece * 85, 60, 86, 136, -q.w / 2, -q.w / 2, q.w, q.w * 1.2)
-        ctx.restore()
-      }
+        ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fill()
+      } else if (q.kind === 'cloud') {
+        const img = assets.dust?.(q.age * 1000)
+        if (img) { ctx.globalAlpha = 1; ctx.drawImage(img, q.x - q.w / 2, q.y - q.w * 0.375, q.w, q.w * 0.75) }
+      } else drawShard(ctx, assets.shards, q)
     }
     ctx.globalAlpha = 1
     if (zeroView || !showAim) return   // 영점사격 중에는 조준점을 숨긴다: 화면을 보고 맞추면 영점이 안 된다
@@ -192,6 +196,7 @@ export function createRange(ctx, cam, assets, opts = {}) {
     // 1대1: 조준점 n개, 클레이 하나에 각자 each발
     setShooters(n, each) { aims = Array.from({ length: n }, (_, k) => aims[k] ?? { aim: { u: 0, v: 0 }, target: null }); shotsEach = each; used = aims.map(() => 0) },
     aimPx: aimPxOf,
+    blast(x, y, alpha = 0.85) { blasts.push({ x, y, alpha, age: 0 }) },
     markMiss({ ax, ay, cx, cy }) { particles.push({ kind: 'mark', x: ax, y: ay, cx, cy, vx: 0, vy: 0, life: 1.4, age: 0 }) },
     holdPoint: () => hold,
     setZeroView: (z) => { zeroView = z },
@@ -227,9 +232,12 @@ export function createRange(ctx, cam, assets, opts = {}) {
       }
       for (const q of particles) {
         const d = dt * rate
+        if (q.kind === 'shard') { stepShard(q, d); continue }
         q.age += d; q.x += q.vx * d; q.y += q.vy * d
-        if (q.kind === 'ring' || q.kind === 'wave' || q.kind === 'mark') {} else if (q.kind === 'shard') { q.vy += 380 * d; q.rot += q.vr * d } else if (q.kind === 'puff') { q.vx *= 1 - 2.5 * d; q.vy = q.vy * (1 - 2.5 * d) + 6 * d } else { q.vx *= 1 - 1.5 * d; q.vy = q.vy * (1 - 1.5 * d) + 25 * d }
+        if (q.kind === 'ring' || q.kind === 'wave' || q.kind === 'mark') {} else if (q.kind === 'puff') { q.vx *= 1 - 2.5 * d; q.vy = q.vy * (1 - 2.5 * d) + 6 * d } else { q.vx *= 1 - 1.5 * d; q.vy = q.vy * (1 - 1.5 * d) + 25 * d }
       }
+      for (const b of blasts) b.age += dt * rate
+      blasts = blasts.filter((b) => b.age * 1000 < BLAST_MS)
       particles = particles.filter((q) => q.age < q.life)
       draw()
     },

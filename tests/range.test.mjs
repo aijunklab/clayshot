@@ -14,7 +14,7 @@ function fakeCtx() {
   return ctx
 }
 const img = (name) => ({ name, width: 256, height: 256 })
-const assets = { bg: img('bg'), clay: { low: img('low'), mid: img('mid'), high: img('high') } }
+const assets = { bg: img('bg'), clay: { low: img('low'), mid: img('mid'), high: img('high') }, shards: { ...img('shards'), naturalWidth: 4224 } }
 const toUV = (p) => ({ u: p.px / 960 - 1, v: 1 - p.py / 540 })
 const half = () => 0.5
 
@@ -84,7 +84,7 @@ test('a hit leaves visible dust and shards on the next frames', () => {
   ctx.calls.length = 0
   r.tick(560)
   assert.ok(ctx.calls.filter((c) => c[0] === 'arc').length > 10, 'dust')
-  assert.ok(ctx.calls.filter((c) => c[0] === 'drawImage' && c[1].name === 'mid').length >= 3, 'shards')
+  assert.ok(ctx.calls.filter((c) => c[0] === 'drawImage' && c[1].name === 'shards').length >= 3, 'shards')
 })
 
 test('every effect is drawn at finite coordinates', () => {
@@ -157,7 +157,7 @@ test('a normal hit throws more than a handful of shards', () => {
   const shot = r.fire()
   assert.deepEqual([shot.hit, shot.smoke], [true, false])
   ctx.calls.length = 0; r.tick(450)
-  const pieces = ctx.calls.filter((c) => c[0] === 'drawImage' && c[1] !== assets.bg).length
+  const pieces = ctx.calls.filter((c) => c[0] === 'drawImage' && c[1].name === 'shards').length
   assert.ok(pieces >= 8, `pieces=${pieces}`)
 })
 
@@ -303,4 +303,14 @@ test('바람: 설정에 있을 때만 불고 세기는 60~100%', () => {
   r.setOptions({ wind: 2 }); const w = Math.abs(r.wind())
   assert.ok(w >= 1.2 && w <= 2, `${w}`)
   r.setOptions({ speed: 30 }); assert.equal(r.wind(), 0)
+})
+
+test('총구 연기는 클레이보다 뒤에 그려지고 끝나면 사라진다', () => {
+  const ctx = fakeCtx(), r = createRange(ctx, cam, { ...assets, blast: () => img('blast') })
+  r.launch('center', half, 0); r.blast(900, 700)
+  r.tick(300)
+  const names = ctx.calls.filter((c) => c[0] === 'drawImage').map((c) => c[1].name)
+  assert.ok(names.indexOf('blast') > 0 && names.indexOf('blast') < names.findIndex((n) => ['low', 'mid', 'high'].includes(n)))
+  r.tick(2000); ctx.calls.length = 0; r.tick(2016)
+  assert.ok(!ctx.calls.some((c) => c[0] === 'drawImage' && c[1].name === 'blast'))
 })
