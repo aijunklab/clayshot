@@ -14,7 +14,7 @@ function fakeCtx() {
   return ctx
 }
 const img = (name) => ({ name, width: 256, height: 256 })
-const assets = { bg: img('bg'), clay: { low: img('low'), mid: img('mid'), high: img('high') }, shards: { ...img('shards'), naturalWidth: 4224 } }
+const assets = { bg: img('bg'), clay: { low: img('low'), mid: img('mid'), high: img('high') }, shards: { ...img('shards'), ready: true } }
 const toUV = (p) => ({ u: p.px / 960 - 1, v: 1 - p.py / 540 })
 const half = () => 0.5
 

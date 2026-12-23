@@ -5,7 +5,7 @@ import { hostLink } from './src/link.mjs'
 import { sanitizeMessage } from './src/protocol.mjs'
 import { createSound } from './src/sound.mjs'
 import { createHomeFx } from './src/home-fx.mjs'
-import { createBlast } from './src/blast.mjs'
+import { createBlast, loadSheet } from './src/blast.mjs'
 import { parseSettings, sanitizeSettings, LEVELS } from './src/settings.mjs'
 import { fitZero, applyZero, zeroTargets, onScreenCm } from './src/zero.mjs'
 import { sanitizeRoster, classesOf, studentsOf } from './src/roster.mjs'
@@ -38,8 +38,7 @@ function toast(text, ms = 3200) { const t = $('toast'); t.textContent = text; t.
 // ---------- 사격장 ----------
 const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src })
 const [cams, bg, low, mid, high] = await Promise.all([fetch('assets/cams.json').then((r) => r.json()), load('assets/range-3.jpg'), load('assets/clay-low.png'), load('assets/clay-mid.png'), load('assets/clay-high.png')])
-const shards = new Image(); shards.src = 'assets/clay-shards.webp'
-const range = createRange($('cv').getContext('2d'), cams['3'], { bg, clay: { low, mid, high }, blast: createBlast('assets/muzzle-first.webp'), dust: createBlast('assets/clay-dust.webp'), shards }, settings)
+const range = createRange($('cv').getContext('2d'), cams['3'], { bg, clay: { low, mid, high }, blast: createBlast('assets/muzzle-first.webp'), dust: createBlast('assets/clay-dust.webp'), shards: loadSheet('assets/clay-shards.webp') }, settings)
 const sky = createSky(1920, 1080), tinted = new Map()
 range.setLayer(sky.draw)
 // 사대에 들어갈 때 날씨를 정한다. 평가는 반마다 같은 조건이어야 해서 늘 맑음

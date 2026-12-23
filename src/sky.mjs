@@ -32,14 +32,21 @@ export function createSky(W, H, rand = Math.random) {
     cx.fillStyle = g; cx.fillRect(x - r, y - r, r * 2, r * 2)
   }
   const clouds = Array.from({ length: 5 }, () => ({ x: rand() * W, y: H * 0.02 + rand() * (TOP - H * 0.08), s: 0.6 + rand() * 0.8, v: 5 + rand() * 9 }))
-  const drops = Array.from({ length: 260 }, () => ({ x: rand() * W, y: rand() * H, l: 18 + rand() * 22, v: 1000 + rand() * 500 }))
-  const lens = Array.from({ length: 12 }, () => ({ x: rand() * W, y: rand() * H, r: 6 + rand() * 14 }))
+  // 비: 먼 비는 가늘고 옅고 느리게, 가까운 비는 길고 빠르게. 세 겹으로 나눠 깊이를 만든다
+  const RAIN = [{ n: 260, l: 16, v: 900, w: 1, a: 0.2 }, { n: 120, l: 38, v: 1500, w: 1.4, a: 0.3 }, { n: 26, l: 95, v: 2500, w: 2.2, a: 0.26 }]
+  const rain = RAIN.map((R) => Array.from({ length: R.n }, () => ({ x: rand() * W * 1.2, y: rand() * H, k: 0.75 + rand() * 0.5 })))
+  // 잔디에 떨어져 튀는 물방울: 앞쪽일수록 크다
+  const GROUND = H * 0.4, splashAt = () => { const d = rand() ** 0.7; return { x: rand() * W, y: GROUND + d * (H - GROUND), s: 1.5 + d * 6, t: 0 } }
+  const splashes = Array.from({ length: 70 }, () => ({ ...splashAt(), t: rand() }))
   const flakes = Array.from({ length: 220 }, () => ({ x: rand() * W, y: rand() * H, r: 1.5 + rand() * 3.5, v: 40 + rand() * 70, ph: rand() * 6.3 }))
 
   function step(dt) {
     t += dt
     for (const c of clouds) { c.x += c.v * dt; if (c.x > W + 50) { c.x = -cloudImg.width * c.s; c.y = H * 0.02 + rand() * (TOP - H * 0.08) } }
-    if (weather === '비') for (const d of drops) { d.y += d.v * dt; d.x -= d.v * 0.2 * dt; if (d.y > H) { d.y = -d.l; d.x = rand() * W * 1.2 } }
+    if (weather === '비') {
+      rain.forEach((list, i) => { const { l, v } = RAIN[i]; for (const d of list) { d.y += v * d.k * dt; d.x -= v * d.k * 0.14 * dt; if (d.y > H) { d.y = -l * d.k; d.x = rand() * W * 1.2 } } })
+      for (const s of splashes) if ((s.t += dt / 0.22) >= 1) Object.assign(s, splashAt())
+    }
     if (weather === '눈') for (const f of flakes) { f.y += f.v * dt; f.x += Math.sin(t * 1.3 + f.ph) * 18 * dt; if (f.y > H) { f.y = -5; f.x = rand() * W } }
     // 가끔 멀리서 새 떼가 지나간다(비·눈·야간엔 쉰다)
     if (!birds && (birdIn -= dt) <= 0 && !['비', '눈', '야간'].includes(weather)) {
@@ -80,11 +87,20 @@ export function createSky(W, H, rand = Math.random) {
       }
       if (wind) flag(ctx, wind)
       if (weather === '비') {
-        ctx.strokeStyle = 'rgba(220,230,240,.42)'; ctx.lineWidth = 1.5; ctx.beginPath()
-        for (const d of drops) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - d.l * 0.2, d.y + d.l) }
+        rain.forEach((list, i) => {
+          const { l, w, a } = RAIN[i]
+          ctx.strokeStyle = `rgba(225,233,242,${a})`; ctx.lineWidth = w; ctx.beginPath()
+          for (const d of list) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - l * d.k * 0.14, d.y + l * d.k) }
+          ctx.stroke()
+        })
+        ctx.strokeStyle = 'rgba(230,238,245,.38)'; ctx.lineWidth = 1.3; ctx.beginPath()
+        for (const s of splashes) {
+          const r = s.s * (0.4 + s.t), up = s.s * 1.5 * Math.sin(s.t * Math.PI)
+          ctx.moveTo(s.x - r * 0.5, s.y - up * 0.3); ctx.lineTo(s.x - r, s.y - up)
+          ctx.moveTo(s.x + r * 0.5, s.y - up * 0.3); ctx.lineTo(s.x + r, s.y - up)
+          ctx.moveTo(s.x, s.y - up * 0.6); ctx.lineTo(s.x, s.y - up * 1.3)
+        }
         ctx.stroke()
-        ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1.5
-        for (const l of lens) { ctx.beginPath(); ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke() }
       } else if (weather === '눈') {
         ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath()
         for (const f of flakes) { ctx.moveTo(f.x + f.r, f.y); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2) }

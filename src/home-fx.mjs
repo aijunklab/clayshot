@@ -1,4 +1,4 @@
-import { createBlast, BLAST_W, BLAST_H } from './blast.mjs'
+import { createBlast, loadSheet, BLAST_W, BLAST_H } from './blast.mjs'
 import { shatter, stepShard, drawShard } from './shards.mjs'
 
 // 첫 화면 연출: 클레이가 날아와 멈추고, 캐릭터를 누르면 쏴서 터뜨린다. 그리는 동안만 돌고 끝나면 멈춘다
@@ -9,7 +9,7 @@ export function createHomeFx({ stage, hero, floor, shooter, muzzle, canvas, lett
   const ctx = canvas.getContext('2d')
   canvas.width = W; canvas.height = H
   const mz = muzzle.getContext('2d'), blastAt = createBlast('assets/muzzle.webp')
-  const dustAt = createBlast('assets/clay-dust.webp'), shards = new Image(); shards.src = 'assets/clay-shards.webp'
+  const dustAt = createBlast('assets/clay-dust.webp'), shards = loadSheet('assets/clay-shards.webp')
   let timers = [], anims = [], parts = [], raf = 0, mzRaf = 0, busy = false
   const later = (ms, fn) => timers.push(setTimeout(fn, ms))
   const play = (el, kf, opt) => { const a = el.animate(kf, opt); anims.push(a); return a }

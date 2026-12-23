@@ -25,7 +25,7 @@ export function stepShard(p, dt) {
 export const tumbleStep = (turn) => ((Math.floor(turn * STEPS) % STEPS) + STEPS) % STEPS
 
 export function drawShard(ctx, sheet, p) {
-  if (!sheet?.naturalWidth) return
+  if (!sheet?.ready) return
   ctx.save(); ctx.globalAlpha = Math.min(1, (1 - p.age / p.life) * 4)
   ctx.translate(p.x, p.y); ctx.rotate(p.rot)
   ctx.drawImage(sheet, tumbleStep(p.turn) * TILE, p.tile * TILE, TILE, TILE, -p.w / 2, -p.w / 2, p.w, p.w)
