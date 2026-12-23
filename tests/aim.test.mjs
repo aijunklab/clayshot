@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { forwardFromOrientation, aimAngles, screenGeometry, anglesToScreen, clampToScreen } from '../src/aim.mjs'
+import { forwardFromOrientation, aimAngles, screenGeometry, anglesToScreen, clampToScreen, gunPose } from '../src/aim.mjs'
 
 const r3 = (v) => v.map((n) => Math.round(n * 1000) / 1000 + 0)
 
@@ -75,4 +75,13 @@ test('screenToAngles is the inverse of anglesToScreen', () => {
   const a = screenToAngles({ u: 0.3, v: 0.2 }, geo)
   const s = anglesToScreen(a, geo)
   assert.ok(Math.abs(s.u - 0.3) < 1e-9 && Math.abs(s.v - 0.2) < 1e-9)
+})
+test('gun barrel line always passes through the aim point', () => {
+  for (const [px, py] of [[960, 540], [946, 365], [0, 300], [1920, 100], [1500, 580]]) {
+    const { x, y, rot } = gunPose({ px, py })
+    assert.ok(Math.abs(x + (y - py) * Math.tan(rot) - px) < 0.01, `${px},${py}`)
+  }
+})
+test('gun never lies flat when aiming low in the corner', () => {
+  assert.ok(Math.abs(gunPose({ px: 1920, py: 1080 }).rot) < 0.35)
 })

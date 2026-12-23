@@ -59,6 +59,13 @@ export function createAimFilter({ minCutoff = 1.0, beta = 2.0, dCutoff = 1.0 } =
   }
 }
 
+// 큰 화면 총 그림의 자리(px, 1920×1080)와 기울기(rad): 총열을 늘인 선이 늘 조준점을 지난다.
+// 총이 조준점을 85%만 따라가고 나머지는 기울기로 맞춘다. 조준점이 총구 가까이 내려오면 총이 눕지 않게 기울기를 줄인다
+export function gunPose({ px, py }) {
+  const x = 960 + (px - 960) * 0.85, y = 1080 + (py - 540) * 0.1
+  return { x, y, rot: Math.atan2(px - x, Math.max(500, y - py)) }
+}
+
 // 화면 위 한 점을 겨누는 각도 (anglesToScreen의 역): 영점을 트랩하우스 위에 맞출 때 쓴다
 export function screenToAngles({ u, v }, geo) {
   return { yaw: Math.atan((u * geo.widthM) / 2 / geo.distanceM), pitch: Math.atan((v * geo.heightM) / 2 / geo.distanceM) }

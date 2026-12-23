@@ -1,5 +1,5 @@
 import qrcode from 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm'
-import { screenGeometry, anglesToScreen, screenToAngles, createAimFilter } from './src/aim.mjs'
+import { screenGeometry, anglesToScreen, screenToAngles, createAimFilter, gunPose } from './src/aim.mjs'
 import { createRange } from './src/range.mjs'
 import { hostLink } from './src/link.mjs'
 import { sanitizeMessage } from './src/protocol.mjs'
@@ -92,23 +92,29 @@ function renderHome() {
   const lc = settings.lastClass
   const g = cl.find((x) => x.grade === (pick.grade ?? lc?.grade)) ?? cl[0]
   pick = { grade: g.grade, cls: g.classes.includes(pick.cls ?? lc?.cls) ? (pick.cls ?? lc?.cls) : g.classes[0] }
-  const tabs = document.createElement('div')
-  tabs.className = 'tabs'
-  if (cl.length > 1) {
-    const gb = Object.assign(document.createElement('button'), { type: 'button', className: 'grade', textContent: `${g.grade}학년 ▾`, title: '눌러서 학년 바꾸기' })
-    gb.addEventListener('click', () => { const next = cl[(cl.indexOf(g) + 1) % cl.length]; pick = { grade: next.grade, cls: next.classes[0] }; saveClass(); renderHome() })
-    tabs.append(gb)
-  }
-  for (const c of g.classes) {
-    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: `${c}반` })
-    b.setAttribute('aria-pressed', String(c === pick.cls))
-    b.addEventListener('click', () => { pick.cls = c; saveClass(); renderHome() })
-    tabs.append(b)
+  // 반이 많아도 첫 화면 길이가 같도록 버튼 하나로 두고, 누르면 학년별 반 번호판이 위로 펼쳐진다
+  const mk = (tag, props) => Object.assign(document.createElement(tag), props)
+  const clsBtn = mk('button', { type: 'button', className: 'clsBtn', id: 'clsBtn', textContent: `${pick.grade}학년 ${pick.cls}반 ▾` })
+  const clsMenu = mk('div', { className: 'clsMenu', id: 'clsMenu', hidden: true })
+  clsBtn.setAttribute('aria-expanded', 'false'); clsBtn.setAttribute('aria-controls', 'clsMenu')
+  clsBtn.addEventListener('click', () => { clsMenu.hidden = !clsMenu.hidden; clsBtn.setAttribute('aria-expanded', String(!clsMenu.hidden)) })
+  for (const { grade, classes } of cl) {
+    const row = mk('div', {})
+    row.setAttribute('role', 'group'); row.setAttribute('aria-label', `${grade}학년`)
+    row.append(mk('span', { textContent: `${grade}학년` }))
+    for (const c of classes) {
+      const b = mk('button', { type: 'button', textContent: `${c}반` })
+      b.setAttribute('aria-pressed', String(grade === pick.grade && c === pick.cls))
+      b.addEventListener('click', () => { pick = { grade, cls: c }; saveClass(); renderHome(); $('clsBtn').focus() })
+      row.append(b)
+    }
+    clsMenu.append(row)
   }
   const enter = Object.assign(document.createElement('button'), { type: 'button', className: 'enterBtn', textContent: '사대 입장' })
   enter.addEventListener('click', enterLobby)
-  entry.replaceChildren(tabs, enter)
+  entry.replaceChildren(clsBtn, clsMenu, enter)
 }
+function closeClsMenu() { if ($('clsMenu')) { $('clsMenu').hidden = true; $('clsBtn').setAttribute('aria-expanded', 'false') } }
 function saveClass() { settings = { ...settings, lastClass: { ...pick } }; store('settings', settings) }
 
 const menu = $('menu'), modeBtn = $('modeBtn')
@@ -130,10 +136,12 @@ menu.addEventListener('click', (e) => {
 })
 document.addEventListener('click', (e) => {
   if (!menu.hidden && !menu.contains(e.target)) closeMenu()
+  if (!e.target.closest('#clsBtn, #clsMenu')) closeClsMenu()
   const p = e.target.closest('[data-panel]')
   if (p) openPanel(p.dataset.panel, panelCtx, p)
 })
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { closeMenu(); modeBtn.focus() } })
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('clsMenu')?.hidden === false) { closeClsMenu(); $('clsBtn').focus() } })
 const panelCtx = {
   host: $('panelHost'),
   getSettings: () => settings, setSettings,
@@ -316,7 +324,7 @@ function enterLobby() {
   if (!pick.grade) return
   sound ||= createSound(); sound.unlock()
   document.documentElement.requestFullscreen?.().catch(() => {})
-  closeMenu(); closePanel()
+  closeMenu(); closeClsMenu(); closePanel()
   const list = studentsOf(roster, pick.grade, pick.cls)
   session = createSession({ students: list })
   if (settings.mode === 'duel') session.setLineup([])   // 1대1은 조 대신 교사가 고른 두 명
@@ -330,8 +338,9 @@ function enterLobby() {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`
   $('qr').innerHTML = `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="핸드폰 접속 QR"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#111"/></svg>`
   $('code').textContent = code
-  // 사격 중에 폰 창이 닫힌 학생이 다시 들어올 수 있게 게임 화면에도 방 번호를 둔다
-  $('pillRoom').replaceChildren(`폰 다시 들어오기 ${new URL('p', location.href).href.replace(/^https?:\/\//, '')} 방`, Object.assign(document.createElement('b'), { textContent: code }))
+  // 사격 중에 폰 창이 닫힌 학생이 다시 들어올 수 있게 게임 화면에도 QR과 방 번호를 접어 둔다
+  $('rjQr').innerHTML = $('qr').innerHTML; $('rjUrl').replaceChildren(`${location.host}/`, document.createElement('wbr'), new URL('p', location.href).pathname.slice(1)); $('rjCode').textContent = code
+  toggleRejoin(false)
   $('codeHelp').textContent = `QR이 안 찍히면 ${new URL('p', location.href).href.replace(/^https?:\/\//, '')} 에 들어가 이 숫자를 넣어요`
   $('modeNote').textContent = `${clsLabel}, ${modeLabel(settings)} 모드`
   link = hostLink({ code, signal, onPeer: (id) => { const st = session.studentOf(id); if (!st) return sendRoster(id); rejoined(st.id); sendSeat(id) }, onMessage })
@@ -886,6 +895,8 @@ $('resNext').addEventListener('click', () => {
   renderLobby()
 })
 $('resHome').addEventListener('click', () => $('back').click())
+function toggleRejoin(on) { $('rjCard').hidden = !on; $('rjBtn').setAttribute('aria-expanded', String(on)) }
+$('rjBtn').addEventListener('click', () => toggleRejoin($('rjCard').hidden))
 $('endBtn').addEventListener('click', () => {
   if (!game || !confirm('여기서 끝낼까요? 지금까지 쏜 기록만 저장돼요.')) return
   zeroQueue = []
@@ -1015,16 +1026,16 @@ function moveGun(t) {
   const dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0; lastT = t
   recoil *= Math.exp(-dt / 0.12)
   if (stage.dataset.s !== 'game' || game?.duel) { gun.style.translate = gun.style.rotate = ''; return }
-  const a = range.aimPx(0), dx = a.px / cv.width - 0.5, dy = a.py / cv.height - 0.5
-  gun.style.translate = `${(dx * 30).toFixed(2)}% ${(dy * 10 + recoil * 5).toFixed(2)}%`
-  gun.style.rotate = `${(dx * 7 - recoil * 1.5).toFixed(2)}deg`
+  const p = gunPose(range.aimPx(0))
+  gun.style.translate = `${((p.x - 960) / 19.2).toFixed(2)}% ${((p.y - 1080) / 10.8 + recoil * 5).toFixed(2)}%`
+  gun.style.rotate = `${((p.rot * 180) / Math.PI - recoil * 1.5).toFixed(2)}deg`
 }
 // 총구 자리: moveGun이 총 그림을 옮기고 돌린 만큼 따라간다. 1대1은 총 그림이 없어 화면 아래 좌우에서 나온다
 function muzzleBlast(k = 0) {
   let x = cv.width * (k ? 0.7 : 0.3), y = cv.height
   if (!game?.duel) {
-    const a = range.aimPx(0), dx = a.px / cv.width - 0.5, dy = a.py / cv.height - 0.5, r = (dx * 7 * Math.PI) / 180
-    x = 960 + dx * 576 - 69 * Math.cos(r) + 371 * Math.sin(r); y = 1080 + dy * 108 - 69 * Math.sin(r) - 371 * Math.cos(r)
+    const p = gunPose(range.aimPx(0))
+    x = p.x + 371 * Math.sin(p.rot); y = p.y - 371 * Math.cos(p.rot)
   }
   range.blast(x, y, sky.weather() === '야간' ? 0.4 : 0.85)
 }

@@ -67,14 +67,17 @@
   .shooterFloor { position: absolute; left: 20cqw; top: 51.85cqw; width: 6.5cqw; height: 2.2cqw; background: radial-gradient(closest-side, rgba(0,0,0,.26), transparent); }
   .homeFx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
   .stage.pre .hero, .stage.pre .title, .stage.pre .floor { opacity: 0; }
-  .entry { position: absolute; left: 50%; bottom: 2.6cqw; transform: translateX(-50%); width: max-content; display: flex; flex-direction: column; align-items: center; gap: 1.3cqw; z-index: 4; }
-  .tabs { display: flex; align-items: center; gap: 2cqw; font-size: 1.3cqw; font-weight: 600; color: #a29d93; }
-  .tabs button { white-space: nowrap; padding-bottom: .3cqw; color: inherit; }
-  .tabs [aria-pressed="true"] { color: var(--ink2); font-weight: 800; box-shadow: inset 0 -.22cqw 0 var(--clay); }
-  .tabs .grade { color: var(--ink2); font-weight: 800; padding: .35cqw 1cqw; background: #fff; border-radius: 2cqw; box-shadow: 0 .2cqw .8cqw rgba(0,0,0,.06); margin-right: .4cqw; }
-  .enterBtn { background: var(--ink2); color: #fff; font-weight: 700; font-size: 1.3cqw; padding: 1cqw 2.6cqw; border-radius: 3cqw; }
+  .entry { position: absolute; right: 4cqw; bottom: 2.6cqw; display: flex; align-items: center; gap: 2.4cqw; z-index: 4; }
+  .clsBtn { font-weight: 800; font-size: 1.5cqw; padding: 1.15cqw 0; white-space: nowrap; }
+  .clsMenu { position: absolute; right: 0; bottom: calc(100% + .9cqw); background: #fff; border-radius: 1cqw; padding: 1.2cqw 1.4cqw; box-shadow: 0 1cqw 3cqw rgba(0,0,0,.12); display: grid; gap: 1cqw; }
+  .clsMenu > div { display: grid; grid-template-columns: 4.4cqw repeat(6, 4.2cqw); gap: .4cqw; }
+  .clsMenu span { font-size: 1.15cqw; font-weight: 700; color: var(--sub2); padding-top: .75cqw; }
+  .clsMenu button { padding: .7cqw 0; border-radius: .6cqw; background: #f3f1ec; font-size: 1.15cqw; font-weight: 700; }
+  .clsMenu button:nth-of-type(6n+1) { grid-column: 2; }
+  .clsMenu [aria-pressed="true"] { background: var(--ink2); color: #fff; }
+  .enterBtn { flex: none; background: var(--ink2); color: #fff; font-weight: 700; font-size: 1.5cqw; padding: 1.15cqw 2.8cqw; border-radius: .5cqw; }
   .enterBtn:disabled { opacity: .35; cursor: not-allowed; }
-  .bk { position: absolute; right: 2.6cqw; bottom: 2.6cqw; display: flex; align-items: center; gap: .8cqw; font-size: 1.05cqw; color: var(--sub2); z-index: 4; }
+  .bk { position: absolute; right: 4cqw; top: 6.6cqw; display: flex; align-items: center; gap: .8cqw; font-size: 1.05cqw; color: var(--sub2); z-index: 4; }
   .bk button { padding: .5cqw 1.1cqw; border-radius: .5cqw; background: #fff; color: var(--ink2); font-weight: 700; box-shadow: inset 0 0 0 1px #cfcfcf; }
   .stage:not([data-s="home"]) .bk { display: none; }
   .empty { font-size: 1.15cqw; color: var(--sub2); }
@@ -138,7 +141,7 @@
 
   /* ---------- 사격 ---------- */
   .game > * { opacity: 0; transition: opacity .6s var(--ease), transform .9s var(--ease); pointer-events: none; }
-  .gun { position: absolute; left: 0; top: 0; width: 100%; transform: translate(-3.6%, 30%); transform-origin: 50% 100%; }
+  .gun { position: absolute; left: 0; top: 0; width: 100%; transform: translateY(30%); transform-origin: 50% 100%; }
   .pill { position: absolute; top: 2.2cqw; padding: .6cqw 1.1cqw; border-radius: .6cqw; font-size: 1.35cqw; font-weight: 600; }
   .pill.l { left: 2.2cqw; background: rgba(255,255,255,.92); } .pill.l span { color: var(--sub2); font-weight: 500; margin-left: .5em; }
   .pill.r { right: 2.2cqw; background: rgba(20,20,20,.78); color: #fff; font-weight: 500; }
@@ -148,7 +151,15 @@
   .pills { position: absolute; top: 2.2cqw; left: 2.2cqw; display: flex; gap: .6cqw; }
   .pills .pill { position: static; }
   .pill.e { background: rgba(20,20,20,.55); color: #fff; font-size: 1.1cqw; }
-  .pill.room { display: flex; align-items: center; font-weight: 500; } .pill.room b { font-family: var(--num); letter-spacing: .08em; margin-left: .4cqw; }
+  /* 폰 다시 들어오기: 평소엔 왼쪽 끝 손잡이만, 누르면 QR·주소·방 번호가 작게 나온다 */
+  .rejoin { position: absolute; left: 0; top: 6.4cqw; display: flex; align-items: flex-start; }
+  .rejoin > button { padding: .7cqw .9cqw; border-radius: 0 .6cqw .6cqw 0; background: rgba(20,20,20,.55); color: #fff; font-size: 1.1cqw; font-weight: 600; }
+  .rejoin > button::after { content: '›'; margin-left: .5cqw; } .rejoin > button[aria-expanded="true"]::after { content: '‹'; }
+  .rjCard { width: 13cqw; margin-left: 2.2cqw; padding: .9cqw; border-radius: .6cqw 0 .6cqw .6cqw; background: rgba(255,255,255,.94); color: var(--ink2); text-align: center; }
+  .rjCard svg { display: block; width: 100%; }
+  .rjCard p { margin: .5cqw 0 0; font-size: .95cqw; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+  .rjCard b { display: block; font-family: var(--num); font-size: 2.2cqw; letter-spacing: .08em; line-height: 1.2; }
+  .stage[data-s="game"] .game .rejoin { pointer-events: auto; }
   .stage[data-s="game"] .game .pills { pointer-events: auto; }
 
   /* ---------- 조 결과 ---------- */
@@ -237,7 +248,7 @@
   .stage:not([data-s="home"]) .title span:nth-child(odd) { transform: translateY(-14cqw); }
   .stage:not([data-s="home"]) .title span:nth-child(even) { transform: translateY(-11cqw); }
   .stage:not([data-s="home"]) .shooter, .stage:not([data-s="home"]) .muzzle { transition-delay: .25s; }   /* 쏘는 모습이 보인 뒤 사라진다 */
-  .stage:not([data-s="home"]) .entry { transform: translate(-50%, 2cqw); }
+  .stage:not([data-s="home"]) .entry { transform: translateY(2cqw); }
   .stage[data-s="lobby"] .lobby > * { opacity: 1; transform: none; pointer-events: auto; }
   .stage[data-s="lobby"] .lobby .board { transition-delay: 1s; }
   /* 영점 표적이 왼쪽에도 뜨니 그동안 QR판을 비켜 준다 */
@@ -250,7 +261,7 @@
   .stage[data-s="game"] .game > * { opacity: 1; }
   .stage[data-s="game"] .game .card { pointer-events: auto; }
   .st[title] { cursor: pointer; }
-  .stage[data-s="game"] .game .gun { transform: translate(-3.6%, -8%); transition-delay: .2s; }
+  .stage[data-s="game"] .game .gun { transform: translateY(-8%); transition-delay: .2s; }
   .stage[data-s="game"] .game .card { transform: none; transition-delay: .35s; }
 
   /* ---------- 패널 (모드 말고: 수업 설정, 순위, 기록과 평가지) ---------- */
@@ -379,7 +390,8 @@
 
   <section class="game" aria-label="사격">
     <img class="gun" src="assets/gun.png" alt="">
-    <div class="pills"><div class="pill l" id="pillMode"></div><button class="pill e" type="button" id="endBtn">여기서 끝내기</button><div class="pill e room" id="pillRoom"></div></div>
+    <div class="pills"><div class="pill l" id="pillMode"></div><button class="pill e" type="button" id="endBtn">여기서 끝내기</button></div>
+    <div class="rejoin"><div class="rjCard" id="rjCard" hidden><div id="rjQr"></div><p id="rjUrl"></p><b id="rjCode"></b></div><button type="button" id="rjBtn" aria-expanded="false" aria-controls="rjCard" aria-label="폰 다시 들어오기 QR">QR</button></div>
     <div class="pill r" id="pillTurn"></div>
     <div class="card" id="card"></div>
   </section>
