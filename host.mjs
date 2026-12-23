@@ -379,7 +379,7 @@ function renderLobby() {
   const many = session.squads().length > 1
   $('nextBtn').hidden = (!many && !lu) || duel
   renderDuelPick()
-  $('nextBtn').textContent = lu ? '조 순서로 돌아가기' : `다음: ${session.nextLabel()}조`
+  $('nextBtn').textContent = lu ? '조 순서로 돌아가기' : '다음'
   $('pickBtn').hidden = duel || !!lu
   $('nextBtn').disabled = !!game; $('pickBtn').disabled = !!game
   const canGo = !game && session.canStart() && !zeroing
