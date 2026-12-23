@@ -110,6 +110,24 @@
   .go .waitNote { color: #ffd2b5; font-weight: 600; }
   .go .gbtn, .result .gbtn { background: var(--ink2); color: #fff; font-weight: 700; font-size: 1.4cqw; padding: 1cqw 2cqw; border-radius: .5cqw; }
   .go .gbtn.ghost, .result .gbtn.ghost { background: rgba(255,255,255,.9); color: var(--ink2); }
+  /* 모두 준비되면 사격 시작만 주황으로: 화면에서 주황은 이 버튼 하나 */
+  .go #startBtn:not(:disabled) { background: var(--clay); box-shadow: 0 0 0 .35cqw rgba(242,106,27,.35); animation: goPulse 1.4s infinite; }
+  @keyframes goPulse { 50% { box-shadow: 0 0 0 .8cqw rgba(242,106,27,0); } }
+  @media (prefers-reduced-motion: reduce) { .go #startBtn { animation: none !important; } }
+  /* QR 밑: 조 진행 + 다음 조 미리 부르기 */
+  .nextUp { position: absolute; left: 3cqw; top: 23.2cqw; width: 37cqw; background: rgba(20,20,20,.62); color: #fff; border-radius: .5cqw; padding: 1cqw 1.4cqw; font-size: 1.1cqw; }
+  .nextUp[hidden] { display: none; }
+  .nextUp .pr { display: flex; flex-wrap: wrap; align-items: center; gap: .6cqw; margin-bottom: .8cqw; padding-bottom: .8cqw; border-bottom: 1px solid rgba(255,255,255,.15); color: #cfcac0; font-weight: 600; }
+  .nextUp .pr .d { color: #8be09a; } .nextUp .pr .now { background: #fff; color: var(--ink2); padding: .15cqw .8cqw; border-radius: 1cqw; } .nextUp .pr i { font-style: normal; opacity: .45; }
+  .nextUp b { font-size: 1.25cqw; }
+  .nextUp .who { margin-top: .5cqw; display: flex; flex-wrap: wrap; gap: .4cqw .9cqw; color: #e9e6df; }
+  .nextUp .who span.on { color: #8be09a; } .nextUp .who small { font-size: .9cqw; opacity: .7; margin-right: .3cqw; }
+  /* 사대 칸 상태 아이콘: 멀리서도 준비됨(초록 체크)/영점 중(조준 표시) */
+  .pad { position: relative; }
+  .pad .ic { position: absolute; right: 1cqw; top: 1cqw; width: 3cqw; height: 3cqw; border-radius: 50%; display: grid; place-items: center; }
+  .pad .ic.ok { background: #2f7a3e; } .pad .ic.ok::after { content: ''; width: 1.1cqw; height: .6cqw; border: .3cqw solid #fff; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(.1cqw, -.1cqw); }
+  .pad .ic.aim { border: .25cqw solid var(--clay); } .pad .ic.aim::after { content: ''; width: .6cqw; height: .6cqw; border-radius: 50%; background: var(--clay); }
+  .pad.late .st2 { color: #4a463f; font-weight: 700; }
   .go .gbtn:disabled { background: rgba(20,20,20,.45); color: rgba(255,255,255,.7); cursor: not-allowed; }
 
   /* ---------- 사격 ---------- */
@@ -343,6 +361,7 @@
       <div class="qr" id="qr"></div>
       <div><h2>핸드폰으로 QR을 찍고<br>내 이름을 고르세요</h2><div class="code" id="code"></div><p class="codeHelp" id="codeHelp"></p><p id="modeNote"></p></div>
     </div>
+    <div class="nextUp" id="nextUp" hidden><div class="pr" id="nuProg"></div><div id="nuHead"></div><div class="who" id="nuWho"></div></div>
     <div class="duelPick" id="duelPick" hidden><h3 id="pickTitle"></h3><p id="pickNote"></p><div class="chips2" id="duelChips"></div></div>
     <div class="pads" id="pads"></div>
     <div class="go"><span id="count"></span><span class="squad" id="squad"></span><span class="waitNote" id="waitNote"></span><button class="gbtn ghost" type="button" id="pickBtn">직접 고르기</button><button class="gbtn ghost" type="button" id="nextBtn"></button><button class="gbtn" type="button" id="startBtn" disabled>사격 시작</button></div>

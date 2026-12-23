@@ -128,6 +128,8 @@ let lastRaw = { yaw: 0, pitch: 0 }, aimOwner = null, snapNext = true
 const zeroFits = new Map(), bestGroup = new Map()
 let zeroQueue = [], zeroing = null, game = null, pulling = false, lastResult = new Map()
 const duelAim = new Map()   // 1대1: 학생별 조준 필터
+const doneSquads = new Set()   // 이번 수업에 다 쏜 조(사대 화면 진행 줄)
+let padsSince = 0              // 지금 조가 사대에 불린 시각: 오래 안 들어온 학생 표시
 const squadAvg = new Map()   // 이번 수업 스테이지 조 대항: 조 → 평균 점수(인원이 달라 평균)
 
 const send = (sid, msg) => { const p = session?.peerOf(sid); if (p) link.send(p, msg) }
@@ -290,7 +292,7 @@ function enterLobby() {
   session = createSession({ students: list })
   if (settings.mode === 'duel') session.setLineup([])   // 1대1은 조 대신 교사가 고른 두 명
   clsLabel = `${pick.grade}학년 ${pick.cls}반`
-  zeroFits.clear(); bestGroup.clear(); zeroQueue = []; zeroing = null; game = null; lastResult = new Map(); squadAvg.clear()
+  zeroFits.clear(); bestGroup.clear(); zeroQueue = []; zeroing = null; game = null; lastResult = new Map(); squadAvg.clear(); doneSquads.clear(); padsSince = Date.now()
   const code = String(Math.floor(100000 + Math.random() * 900000))
   const phoneUrl = new URL(`phone.html${local ? '?local' : ''}#${code}`, location.href).href
   const qr = qrcode(0, 'M'); qr.addData(phoneUrl); qr.make()
@@ -340,7 +342,10 @@ function renderLobby() {
   $('nextBtn').textContent = lu ? '조 순서로 돌아가기' : `다음: ${session.nextLabel()}조`
   $('pickBtn').hidden = duel || !!lu
   $('nextBtn').disabled = !!game; $('pickBtn').disabled = !!game
-  $('startBtn').disabled = !!game || !session.canStart() || !!zeroing
+  const canGo = !game && session.canStart() && !zeroing
+  if (canGo && $('startBtn').disabled && stage.dataset.s === 'lobby') sound?.clear()   // 모두 준비된 순간 한 번
+  $('startBtn').disabled = !canGo
+  renderNextUp()
   const busy = pads.filter((p) => p.status === 'zeroing').map((p) => p.name)
   $('waitNote').textContent = busy.length ? `${busy.join(', ')} 영점 맞추는 중` : ''
   // 사대는 늘 5칸: 조 인원이 적으면 남는 칸은 빈 사대로 흐리게(조가 5명 넘으면 그만큼 늘린다)
@@ -350,10 +355,13 @@ function renderLobby() {
   $('pads').replaceChildren(...pads.map((p) => {
     const b = document.createElement('button')
     b.type = 'button'
-    b.className = 'pad' + (p.status === 'empty' ? ' off' : ' in') + (p.status === 'zeroing' ? ' busy' : '') + (duel ? ' ' + TINT[p.pad - 1] : '')
-    const st = { empty: '안 들어옴', zeroing: zeroing?.sid === p.sid ? '영점사격 중' : '영점 맞추는 중', ready: '영점 준비됨', done: lastResult.get(p.sid) ?? '다 쐈어요' }[p.status]
+    const mins = Math.floor((Date.now() - padsSince) / 60000), late = p.status === 'empty' && mins >= 1
+    b.className = 'pad' + (late ? ' late' : '') + (p.status === 'empty' ? ' off' : ' in') + (p.status === 'zeroing' ? ' busy' : '') + (duel ? ' ' + TINT[p.pad - 1] : '')
+    const st = { empty: late ? `${mins}분째 안 들어옴` : '안 들어옴', zeroing: zeroing?.sid === p.sid ? '영점사격 중' : '영점 맞추는 중', ready: '영점 준비됨', done: lastResult.get(p.sid) ?? '다 쐈어요' }[p.status]
     const nm = Object.assign(document.createElement('div'), { className: 'nm' })
     nm.append(Object.assign(document.createElement('span'), { className: 'sno', textContent: p.sno }), p.name)
+    const ic = { ready: 'ok', zeroing: 'aim' }[p.status]
+    if (ic) b.append(Object.assign(document.createElement('div'), { className: 'ic ' + ic }))
     b.append(Object.assign(document.createElement('div'), { className: 'no', textContent: p.pad }), nm, Object.assign(document.createElement('div'), { className: 'st2', textContent: st }))
     if (p.sid) {
       b.title = '눌러서 사대에서 빼기'
@@ -409,7 +417,7 @@ function renderDuelPick() {
 function setDuelists(next) {
   const before = session.lineup()
   if (game || (next && before && next.join() === before.join())) return
-  session.setLineup(next)
+  session.setLineup(next); padsSince = Date.now()
   zeroQueue = zeroQueue.filter((x) => session.isCurrent(x))
   if (zeroing && !session.isCurrent(zeroing.sid)) cancelZero()
   // 조 ↔ 직접 고르기를 오가면 반 전체의 차례가 바뀌니 모두에게, 아니면 바뀐 학생에게만 알린다
@@ -417,6 +425,20 @@ function setDuelists(next) {
   for (const sid of who) { const p = session.peerOf(sid); if (p) sendSeat(p) }
   pumpZero(); renderLobby()
 }
+
+// QR 밑 상자: 조 진행(끝난 조 ✓, 지금 조) + 다음 조 학생(미리 들어온 학생 ✓). 조가 하나거나 직접 고르기 중엔 숨김
+function renderNextUp() {
+  const box = $('nextUp'), sq = session.squads(), cur = session.current()
+  box.hidden = sq.length < 2 || !!session.lineup()
+  if (box.hidden) return
+  const el = (t, c, x) => Object.assign(document.createElement(t), { className: c, textContent: x })
+  $('nuProg').replaceChildren(...sq.flatMap((q, i) => [...(i ? [el('i', '', '—')] : []), q === cur ? el('span', 'now', `${q}조 지금`) : el('span', doneSquads.has(q) ? 'd' : '', `${q}조${doneSquads.has(q) ? ' ✓' : ''}`)]))
+  const nx = session.nextLabel(), kids = studentsOf(roster, pick.grade, pick.cls).filter((s) => s.squad === nx)
+  $('nuHead').replaceChildren(el('b', '', `다음은 ${nx}조`), ' · 미리 QR 찍고 이름을 골라 두세요')
+  $('nuWho').replaceChildren(...kids.map((s) => { const on = !!session.peerOf(s.id), w = el('span', on ? 'on' : '', ''); w.append(el('small', '', `${s.grade}${s.cls}${String(s.no).padStart(2, '0')}`), s.name + (on ? ' ✓' : '')); return w }))
+}
+// 안 들어온 시간이 바뀌어 보이게 사대 화면을 가끔 다시 그린다
+setInterval(() => { if (session && stage.dataset.s === 'lobby' && !game) renderLobby() }, 15000)
 
 function removeFromPad(sid) {
   const peer = session.peerOf(sid)
@@ -430,7 +452,7 @@ function removeFromPad(sid) {
 
 function nextSquad() {
   cancelZero()
-  session.next()
+  session.next(); padsSince = Date.now()
   zeroQueue = []; zeroFits.clear(); lastResult = new Map()
   for (const s of studentsOf(roster, pick.grade, pick.cls)) { const p = session.peerOf(s.id); if (p) sendSeat(p) }
   renderLobby()
@@ -615,6 +637,7 @@ function finishSquad(early = false) {
     rh: mode === 'eval' ? p.rh.map((x) => x ?? 0) : null, pose: posePct(p),
   })))
   const saved = store('records', records)
+  if (!session.lineup()) doneSquads.add(session.current())
   for (const r of rows) sendMe(r, mode)
   // 경기 중 들어온 학생은 이제 사대에서 영점
   for (const p of session.pads()) if (p.status === 'zeroing' && !game.per.has(p.sid)) send(p.sid, { t: 'state', phase: 'calib' })
