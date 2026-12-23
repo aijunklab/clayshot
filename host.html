@@ -32,8 +32,7 @@
   /* ---------- 첫 화면 ---------- */
   .home > * { transition: opacity .5s var(--ease), transform .8s var(--ease); }
   .nav { position: absolute; top: 2.6cqw; left: 4cqw; right: 4cqw; display: flex; align-items: center; gap: 4.2cqw; font-size: 1.15cqw; font-weight: 500; z-index: 4; }
-  .nav .logo { font-weight: 800; font-size: 1.25cqw; letter-spacing: -.02em; margin-right: auto; }
-  .nav .logo i { display: inline-block; width: .8cqw; height: .8cqw; border-radius: 50%; background: var(--clay); margin-right: .5cqw; }
+  .nav .logo { width: 7.2cqw; margin: -1.4cqw auto -2.4cqw 0; }
   .nav button { color: #3a3833; }
   #modeBtn { display: inline-flex; align-items: center; }
   .nav em { font-style: normal; margin-left: .6cqw; padding: .3cqw .7cqw; border-radius: 1cqw; background: #fff; font-size: 1cqw; font-weight: 600; line-height: 1; }
@@ -52,6 +51,8 @@
   .title span { display: inline-block; transition: transform .9s var(--ease), opacity .5s; }
   .hero { position: absolute; left: 50%; top: 22.5cqw; width: 38cqw; transform: translate(-50%, 0) rotate(-6deg); filter: drop-shadow(0 2.2cqw 2cqw rgba(60,40,20,.28)); z-index: 3; }
   .floor { position: absolute; left: 50%; top: 46cqw; width: 30cqw; height: 2.4cqw; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(0,0,0,.18), transparent); }
+  .shooter { position: absolute; left: 18cqw; top: 28.2cqw; width: 22cqw; z-index: 3; pointer-events: none; }
+  .shooterFloor { position: absolute; left: 23.2cqw; top: 45cqw; width: 9.6cqw; height: 3.2cqw; background: radial-gradient(closest-side, rgba(0,0,0,.26), transparent); }
   .phone { position: absolute; top: 31cqw; width: 30cqw; aspect-ratio: 800 / 390; border-radius: 2.4cqw; background: #111; padding: .55cqw; box-shadow: 0 1.5cqw 3cqw rgba(0,0,0,.25); }
   .phone .scr { width: 100%; height: 100%; border-radius: 1.9cqw; overflow: hidden; }
   .phone img { width: 100%; height: 118%; object-fit: cover; object-position: 50% 0; display: block; }
@@ -330,7 +331,7 @@
 
   <section class="home" aria-label="첫 화면">
     <nav class="nav">
-      <span class="logo"><i></i>클레이샷</span>
+      <img class="logo" src="assets/logo.png" alt="AI. JUNK LAB">
       <button type="button" id="modeBtn" aria-expanded="false">모드<em id="modeNow"></em></button>
       <button type="button" data-panel="rank">순위</button>
       <button type="button" data-panel="records">기록과 평가지</button>
@@ -352,6 +353,7 @@
     <h1 class="title" aria-label="클레이샷"><span>클</span><span>레</span><span>이</span><span>샷</span></h1>
     <div class="floor"></div>
     <img class="hero" id="hero" src="assets/clay-hero.png" alt="">
+    <div class="shooterFloor"></div><img class="shooter" src="assets/home-shooter.webp" alt="">
     <div class="phone l"><div class="scr"><img src="assets/home-l.png" alt="큰 화면에서 클레이를 겨누는 장면"></div></div>
     <div class="phone r"><div class="scr"><img src="assets/home-r.png" alt="트랩하우스 위로 날아가는 클레이"></div></div>
     <div class="entry" id="entry"></div>

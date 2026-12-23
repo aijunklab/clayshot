@@ -215,7 +215,7 @@ function onMessage(id, raw) {
     else if (game && sid === game.active && range.flying()) {
       game.shotsThisClay++
       const r = range.fire()
-      if (r && !r.hit) { game.lastSide = r.miss; if (r.mark && settings.mode !== 'eval') range.markMiss(r.mark) }
+      if (r && !r.hit) { game.lastMiss = r.missM; game.lastSide = r.miss; if (r.mark && settings.mode !== 'eval') range.markMiss(r.mark) }
     }
   } else if (m.t === 'ready' && game && sid === game.active && !zeroing && !game.busy && session.statusOf(sid) === 'ready' && settings.mode !== 'zero') callFor(sid)
 }
@@ -487,7 +487,7 @@ function startGame() {
   if (settings.mode === 'duel') return startDuel()
   const order = session.turnOrder()
   const per = new Map(order.map((sid) => [sid, { clays: 0, hits: 0, first: 0, res: [], rounds: 0, rh: [], rf: [], run: createStageRun(), dirs: evalDirections(settings.evalClays * settings.evalRounds, Math.random) }]))
-  game = { order, per, idx: -1, active: null, shotsThisClay: 0, voidClay: false, busy: true, round: 1, brk: false }
+  game = { order, per, idx: -1, active: null, shotsThisClay: 0, voidClay: false, busy: true, lastMiss: null, round: 1, brk: false }
   for (const sid of order) send(sid, { t: 'state', phase: 'wait' })
   stage.dataset.s = 'game'
   renderCard()
@@ -515,7 +515,7 @@ function nextTurn() {
 
 function beginTurn(sid) {
   const p = game.per.get(sid)
-  game.active = sid; game.turnOpen = true; game.shotsThisClay = 0; game.voidClay = false; game.lastSide = null
+  game.active = sid; game.turnOpen = true; game.shotsThisClay = 0; game.voidClay = false; game.lastMiss = null; game.lastSide = null
   aimOwner = sid; aimFilter.reset(); snapNext = true
   range.setOptions(settings.mode === 'eval' ? EVAL_LEVEL : settings.mode === 'stage' ? stageParams(p.run.state().stage) : practiceOpts())
   // 영점을 다시 맞춰야 하는 학생 폰은 그대로 둔다(대기로 바꾸면 영점을 못 맞춘다)
@@ -635,9 +635,10 @@ range.onResolve((r) => {
       callout(`${r.smoke ? '스모크볼' : '명중'}${gain ? ` +${gain}` : ''}`, 'hit', 1300)
     } else {
       // 평가 중엔 빗나간 쪽을 말하지 않는다(끝나고 폰에 가장 많은 실수만)
-      const sk = r.miss ?? game.lastSide, side = settings.mode === 'eval' ? null : MISS_SHORT[sk] && `${MISS_SHORT[sk]} · ${MISS_TIP[sk]}`
+      const sk = r.miss ?? game.lastSide, cm = settings.mode === 'practice' && Number.isFinite(game.lastMiss) && game.lastMiss < 0.6 ? `${Math.round(game.lastMiss * 100)}cm` : ''
+      const side = settings.mode === 'eval' ? null : MISS_SHORT[sk] && `${cm && `${cm} · `}${MISS_SHORT[sk]} · ${MISS_TIP[sk]}`
       if (sk) { const p = game.per.get(sid); if (p) (p.misses ||= {})[sk] = (p.misses[sk] ?? 0) + 1 }
-      callout(side || '실중', '', 1500)
+      callout(side || (cm ? `${cm} 차이` : '실중'), '', 1500)
     }
     const miss = r.hit || settings.mode === 'eval' ? undefined : r.miss ?? game.lastSide ?? undefined
     send(sid, { t: 'result', seq: (p.clays + p.rounds) % 10000, hit: r.hit, smoke: r.smoke, ...(miss ? { miss } : {}) })
