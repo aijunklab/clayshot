@@ -192,6 +192,7 @@ function onMessage(id, raw) {
     if (game && sid === game.active && range.flying()) game.voidClay = true   // 쏘던 중 다시 연결됨: 그 클레이는 무효
     enqueueZero(sid)
   } else if (m.t === 'fire') {
+    if (game && !zeroing) recoil = 1
     if (zeroing?.sid === sid) zeroShot()
     else if (game?.duel && range.flying()) { const k = game.duel.pair.indexOf(sid); if (k >= 0) range.fire(k) }
     else if (game && sid === game.active && range.flying()) {
@@ -939,5 +940,16 @@ setInterval(() => {
 
 renderHome()
 // 한 프레임에서 오류가 나도 수업 중 화면이 멈추지 않게 다음 프레임을 먼저 예약한다
-const frame = (t) => { requestAnimationFrame(frame); frames++; range.tick(t) }
+// 총열이 조준을 따라 돌고, 쏘면 튀었다가 돌아온다: 폰 움직임이 화면 속 총과 이어지게
+let recoil = 0, lastT = 0
+const gun = document.querySelector('.gun'), cv = $('cv')
+function moveGun(t) {
+  const dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0; lastT = t
+  recoil *= Math.exp(-dt / 0.12)
+  if (stage.dataset.s !== 'game' || game?.duel) { gun.style.translate = gun.style.rotate = ''; return }
+  const a = range.aimPx(0), dx = a.px / cv.width - 0.5, dy = a.py / cv.height - 0.5
+  gun.style.translate = `${(dx * 30).toFixed(2)}% ${(dy * 10 + recoil * 5).toFixed(2)}%`
+  gun.style.rotate = `${(dx * 7 - recoil * 1.5).toFixed(2)}deg`
+}
+const frame = (t) => { requestAnimationFrame(frame); frames++; range.tick(t); moveGun(t) }
 requestAnimationFrame(frame)
