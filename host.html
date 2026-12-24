@@ -252,8 +252,8 @@
   .stage:not([data-s="home"]) .entry { transform: translateY(2cqw); }
   .stage[data-s="lobby"] .lobby > * { opacity: 1; transform: none; pointer-events: auto; }
   .stage[data-s="lobby"] .lobby .board { transition-delay: 1s; }
-  /* 영점 표적이 왼쪽에도 뜨니 그동안 QR판을 비켜 준다 */
-  .stage.zeroing[data-s="lobby"] .lobby .board { opacity: 0; transition-delay: 0s; pointer-events: none; }
+  /* 영점 표적이 왼쪽·오른쪽에도 뜨니 그동안 QR판과 직접 고르기 창을 비켜 준다 */
+  .stage.zeroing[data-s="lobby"] .lobby .board, .stage.zeroing[data-s="lobby"] .lobby .duelPick { opacity: 0; transition-delay: 0s; pointer-events: none; }
   .stage[data-s="lobby"] .lobby .nextUp { animation: nuIn .5s 1.5s backwards; }   /* QR 판이 다 뜬 뒤. hidden(display:none)이 풀리는 순간엔 transition이 안 걸려 animation으로 한다 */
   @keyframes nuIn { from { opacity: 0; } }
   .stage.zeroing[data-s="lobby"] .lobby .nextUp { opacity: 0; transition-delay: 0s; pointer-events: none; }
