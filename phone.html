@@ -20,7 +20,7 @@
   .app { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; padding: max(16px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); transition: background-color .25s, color .25s; }
   .top { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; color: var(--sub); }
   .top b { color: var(--ink); font-weight: 700; letter-spacing: -0.01em; }
-  .mode::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #cfcfcf; margin-right: 6px; vertical-align: 1px; }
+  .mode::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #cfcfcf; margin-right: 6px; vertical-align: calc(.355em - 3.5px); }
   .mode.direct::before { background: #2a9d55; }
   .mode.relay::before { background: var(--clay); }
   .main { align-self: center; padding: 24px 0; }

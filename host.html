@@ -182,7 +182,7 @@
   .rrw .nm { font-size: 1.55cqw; font-weight: 800; display: flex; flex-direction: column; gap: .25cqw; }
   .tag { align-self: flex-start; font-size: .85cqw; font-weight: 700; padding: .15cqw .6cqw; border-radius: 1cqw; background: #151514; color: #fff; }
   .tag.up { background: #e8f3ea; color: #2f7a3e; }
-  .tag::before { content: ''; display: inline-block; width: .55cqw; height: .55cqw; border-radius: 50%; background: var(--clay); margin-right: .4cqw; vertical-align: .05cqw; }
+  .tag::before { content: ''; display: inline-block; width: .5em; height: .5em; border-radius: 50%; background: var(--clay); margin-right: .4cqw; vertical-align: .105em; }
   .tag.up::before { background: #2f7a3e; }
   .strip { display: grid; height: 2.2cqw; border: .08cqw solid #bdb8ad; }
   .strip i { border-right: .08cqw solid #d6d2c8; position: relative; } .strip i:last-child { border: 0; }
@@ -214,8 +214,9 @@
   .stage[data-s="lobby"] .call { bottom: auto; top: 3cqw; }
   .stage[data-s="home"] .call { display: none; }
   .boxes i.o::before { border-color: var(--clay) !important; }
-  .call.hit::before { content: ''; display: inline-block; width: .9cqw; height: .9cqw; border-radius: 50%; background: var(--clay); margin-right: .7cqw; vertical-align: .1cqw; }
-  .call.hit { font-size: calc(1.5cqw + var(--combo, 0) * .4cqw); }   /* 연속 명중일수록 크게 */
+  /* 연속 명중이면 글자가 커지니 점도 em으로 따라간다. 글자 가운데(기준선 위 .355em) = 점 가운데 */
+  .call.hit::before { content: ''; display: inline-block; width: .6em; height: .6em; border-radius: 50%; background: var(--clay); margin-right: .45em; vertical-align: .055em; }
+  .call.hit { font-size: calc(1.5cqw + var(--combo, 0) * .12cqw); }   /* 연속 명중일수록 조금씩 크게(6연속에서 1.5배) */
   .call.show { animation: pop .35s cubic-bezier(.2,1.6,.4,1) both; }
   @keyframes pop { from { transform: translateX(-50%) scale(.7); opacity: 0; } }
   .card { position: absolute; left: 0; right: 0; bottom: 0; height: 15.5%; background: #fbfaf6; display: grid; grid-template-columns: repeat(5, 1fr) 13cqw; border-top: .15cqw solid #1a1a1a; transform: translateY(100%); }

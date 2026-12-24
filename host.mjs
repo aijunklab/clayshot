@@ -690,8 +690,8 @@ range.onResolve((r) => {
       // 평가는 흔들리지 않게 연속 명중을 알리지 않는다
       const combo = settings.mode === 'eval' ? 0 : comboOf(p.res)
       if (combo > 1) setTimeout(() => sound?.combo(combo), 180)
-      $('call').style.setProperty('--combo', combo > 1 ? Math.min(combo, 6) : 0)
       callout(`${combo > 1 ? `${combo}연속 ` : ''}${r.smoke ? '스모크볼' : '명중'}${gain ? ` +${gain}` : ''}`, 'hit', 1300)
+      $('call').style.setProperty('--combo', combo > 1 ? Math.min(combo, 6) : 0)
     } else {
       // 평가 중엔 빗나간 쪽을 말하지 않는다(끝나고 폰에 가장 많은 실수만)
       const sk = r.miss ?? game.lastSide, cm = settings.mode === 'practice' && Number.isFinite(game.lastMiss) && game.lastMiss < 0.6 ? `${Math.round(game.lastMiss * 100)}cm` : ''
@@ -970,6 +970,7 @@ let callTimer = 0
 function callout(text, kind = '', ms = 0) {
   const c = $('call')
   c.textContent = text; c.className = 'call ' + kind; c.hidden = !text
+  c.style.removeProperty('--combo')   // 연속 명중 크기가 다음 안내(탄착군 등)에 남지 않게
   void c.offsetWidth; c.classList.add('show')
   clearTimeout(callTimer)
   if (ms) callTimer = setTimeout(() => (c.hidden = true), ms)

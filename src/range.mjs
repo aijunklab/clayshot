@@ -95,10 +95,10 @@ export function createRange(ctx, cam, assets, opts = {}) {
       })
       ctx.globalAlpha = 1
       if (zeroView.guide) {
-        ctx.save(); ctx.font = "700 40px Pretendard, 'Malgun Gothic', sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-        const w = ctx.measureText(zeroView.guide).width + 72
-        ctx.fillStyle = 'rgba(20,20,20,.82)'; ctx.fillRect(W / 2 - w / 2, 172, w, 76)
-        ctx.fillStyle = '#fff'; ctx.fillText(zeroView.guide, W / 2, 211); ctx.restore()
+        ctx.save(); ctx.font = "700 34px Pretendard, 'Malgun Gothic', sans-serif"; ctx.textAlign = 'center'
+        const m = ctx.measureText(zeroView.guide), w = m.width + 64
+        ctx.fillStyle = 'rgba(20,20,20,.82)'; ctx.fillRect(W / 2 - w / 2, 178, w, 64)
+        ctx.fillStyle = '#fff'; ctx.fillText(zeroView.guide, W / 2, 210 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2); ctx.restore()
       }
       for (const m of zeroView.marks) {
         ctx.fillStyle = '#111'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3
